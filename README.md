@@ -110,3 +110,6 @@ DisplayShift is free software licensed under the GNU General Public License
 v3.0. Copyright (C) 2026 Christos Bouronikos. See [LICENSE](LICENSE) for the
 full text, or read it online at
 [https://www.gnu.org/licenses/gpl-3.0.html](https://www.gnu.org/licenses/gpl-3.0.html).
+
+Sharing a compiled build? GPL-3.0 requires you to provide the source as well —
+see [DEVELOPMENT.md](DEVELOPMENT.md#code-signing-and-notarization) first.

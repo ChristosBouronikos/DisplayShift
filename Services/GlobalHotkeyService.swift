@@ -151,7 +151,13 @@ final class GlobalHotkeyService: HotkeyManaging {
     /// context it was holding.
     private func removeEventHandler() {
         if let eventHandler {
-            RemoveEventHandler(eventHandler)
+            let status = RemoveEventHandler(eventHandler)
+            guard status == noErr else {
+                // Carbon may still own the userData pointer; releasing it now
+                // would leave a live callback pointing at freed memory.
+                log.error("RemoveEventHandler failed with OSStatus \(status, privacy: .public)")
+                return
+            }
             self.eventHandler = nil
         }
         if let pointer = callbackPointer {

@@ -168,7 +168,10 @@ final class GeometryValidatorTests: XCTestCase {
         XCTAssertFalse(GeometryValidator.validateSnapshot(snapshot, currentDisplays: [builtIn, replacement]))
     }
 
-    func testSnapshotWithRecycledDisplayIDMatchesByPersistentIdentifier() {
+    /// A runtime-ID fallback would disagree with AppState's undo gate and the
+    /// configuration service's restore lookup, so a changed ID is stale even
+    /// when the persistent identifier matches.
+    func testSnapshotWithRecycledDisplayIDIsInvalid() {
         let builtIn = DisplayInfo(
             id: 1,
             persistentIdentifier: "built-in-uuid",
@@ -190,9 +193,37 @@ final class GeometryValidatorTests: XCTestCase {
             logicalSize: externalSize
         )
 
-        XCTAssertTrue(
-            GeometryValidator.validateSnapshot(snapshot, currentDisplays: [builtIn, reconnectedExternal])
+        XCTAssertFalse(
+            GeometryValidator.validateSnapshot(snapshot, currentDisplays: [builtIn, reconnectedExternal]),
+            "a changed runtime ID is stale end-to-end, even when the persistent identifier matches"
         )
+    }
+
+    /// A reused runtime ID with a different stable identity must be rejected —
+    /// ID presence alone is not enough (a replacement monitor may inherit it).
+    func testSnapshotWithReusedIDAndDifferentPersistentIdentifierIsInvalid() {
+        let builtIn = DisplayInfo(
+            id: 1,
+            persistentIdentifier: "built-in-uuid",
+            isBuiltIn: true,
+            isPrimary: true,
+            logicalSize: builtInSize
+        )
+        let external = DisplayInfo(
+            id: 2,
+            persistentIdentifier: "old-external-uuid",
+            isBuiltIn: false,
+            logicalSize: externalSize
+        )
+        let snapshot = DisplaySnapshot(displays: [builtIn, external], primaryID: 1, capturedAt: Date())
+        let replacement = DisplayInfo(
+            id: 2,
+            persistentIdentifier: "new-external-uuid",
+            isBuiltIn: false,
+            logicalSize: externalSize
+        )
+
+        XCTAssertFalse(GeometryValidator.validateSnapshot(snapshot, currentDisplays: [builtIn, replacement]))
     }
 
     func testSnapshotWithMatchingPersistentIdentifierButDifferentSizeIsInvalid() {

@@ -127,6 +127,11 @@ final class StatusItemCoordinator: NSObject {
         // Re-read Reduce Motion on each open so toggling it in System Settings
         // takes effect without relaunching.
         popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        // Content can grow (error/confirmation text) after the popover was
+        // created — re-measure on every open so nothing gets clipped.
+        if let hosting = popover.contentViewController as? NSHostingController<MenuBarView> {
+            popover.contentSize = Self.contentSize(for: hosting)
+        }
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
 

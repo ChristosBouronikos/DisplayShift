@@ -266,25 +266,59 @@ final class UndoAndRememberTests: XCTestCase {
         XCTAssertEqual(restorer.restored.count, 0)
     }
 
-    /// The same displays but a different live arrangement (user rearranged in
-    /// System Settings between the apply and the undo) must invalidate the
-    /// snapshot via the origin-tolerance check.
+    /// A layout the user rearranged after our apply must still be undoable:
+    /// undo restores the PRE-change arrangement, not the live one. The fake
+    /// applier does not move displays, so we replace the discovery data with
+    /// the post-change arrangement to simulate what really happens on macOS.
     @MainActor
-    func testUndoRefusesSnapshotWhenOriginsDriftedBeyondTolerance() async throws {
+    func testUndoStillWorksAfterDisplayOriginsChange() async throws {
         let displays = try makePair(preset: .horizontalExternalLeft, primary: .builtIn)
-        let rearranged = try makePair(preset: .verticalExternalAbove, primary: .builtIn)
+        let appliedDisplays = try makePair(preset: .horizontalExternalRight, primary: .builtIn)
         let (state, discovery, _, restorer, _) = await makeState(displays: displays)
 
         await state.apply(preset:.horizontalExternalRight)
         XCTAssertNotNil(state.lastSnapshot)
 
-        // Same display IDs, completely different origins.
-        discovery.displays = rearranged
+        // Same connected displays, but the live layout now differs from both
+        // the snapshot and the original pair.
+        discovery.displays = appliedDisplays
 
         await state.undoLastChange()
-        XCTAssertEqual(restorer.restored.count, 0, "a snapshot whose origins no longer match the live layout must be refused")
-        XCTAssertNotNil(state.lastError)
-        XCTAssertNil(state.lastSnapshot)
+        XCTAssertEqual(restorer.restored.count, 1, "a moved layout with the same displays must NOT be treated as stale")
+        let restored = try XCTUnwrap(restorer.restored.first?.snapshot)
+        XCTAssertEqual(restored.external?.frame, displays.first(where: { $0.isExternal })?.frame,
+                       "undo must still restore the pre-change origins")
+    }
+
+    /// A custom side-by-side layout with 1 pt of overlap still infers as
+    /// horizontal. Strict edge tests found no side and Swap silently repeated
+    /// the preferred side; midpoint detection must reverse the ACTUAL side.
+    @MainActor
+    func testSwapFromCustomWithTinyOverlapUsesActualSide() async throws {
+        var prefs = DisplayPreferences()
+        prefs.preferredHorizontal = .horizontalExternalRight // opposite of actual
+        let builtIn = DisplayInfo(
+            id: 1, persistentIdentifier: "built-in-uuid", name: "Built-in",
+            isBuiltIn: true, isPrimary: true, isActive: true,
+            origin: .zero, logicalSize: CGSize(width: 1470, height: 956),
+            pixelSize: nil, refreshRate: nil, scalingDescription: nil,
+            isMirrored: false, rotation: 0)
+        let external = DisplayInfo(
+            id: 2, persistentIdentifier: "external-uuid", name: "External",
+            isBuiltIn: false, isPrimary: false, isActive: true,
+            // X range [-2559, 1] overlaps the built-in by exactly 1 pt;
+            // vertical offset 200 makes the arrangement custom.
+            origin: CGPoint(x: -2559, y: 200),
+            logicalSize: CGSize(width: 2560, height: 1440),
+            pixelSize: nil, refreshRate: nil, scalingDescription: nil,
+            isMirrored: false, rotation: 0)
+        let (state, _, applier, _, _) = await makeState(displays: [builtIn, external], prefs: prefs)
+
+        await state.swapDisplays()
+
+        XCTAssertEqual(applier.applied.count, 1)
+        XCTAssertEqual(applier.applied.first?.preset, .horizontalExternalRight,
+                       "external is actually on the left; Swap must place it on the right")
     }
 
     // MARK: - Snapshot value semantics

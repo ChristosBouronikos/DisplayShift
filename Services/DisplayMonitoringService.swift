@@ -43,6 +43,8 @@ final class DisplayMonitoringService {
     private let queue = DispatchQueue(label: "app.displayshift.monitoring")
     private let lock = NSLock()
     private var pendingDelivery: DispatchWorkItem?
+    /// Bumped on stop so in-flight main-actor deliveries become no-ops.
+    private var deliveryGeneration: UInt64 = 0
     private var observerTokens: [NSObjectProtocol] = []
     private var running = false
     private var registered = false
@@ -133,30 +135,47 @@ final class DisplayMonitoringService {
 
     func stop() {
         lock.lock()
-        guard running else {
+        // A previously failed callback removal must remain retryable even
+        // when monitoring is no longer "running".
+        guard running || registered else {
             lock.unlock()
             return
         }
         running = false
+        deliveryGeneration &+= 1
         let tokens = observerTokens
         observerTokens = []
         let pending = pendingDelivery
         pendingDelivery = nil
         let shouldUnregister = registered
-        registered = false
         let pointer = callbackPointer
-        callbackPointer = nil
         lock.unlock()
 
         pending?.cancel()
 
         if shouldUnregister, let pointer {
-            CGDisplayRemoveReconfigurationCallback(
+            let status = CGDisplayRemoveReconfigurationCallback(
                 Self.reconfigurationCallback,
                 pointer
             )
-            // Balances the `passRetained` made when the callback was registered.
-            Unmanaged<CallbackContext>.fromOpaque(pointer).release()
+            if status == .success {
+                lock.lock()
+                if callbackPointer == pointer {
+                    callbackPointer = nil
+                    registered = false
+                }
+                lock.unlock()
+                // Balances the `passRetained` made when the callback was registered.
+                Unmanaged<CallbackContext>.fromOpaque(pointer).release()
+            } else {
+                // Keep the retained context and registration so a later
+                // stop() can retry; freeing it now risks a use-after-free.
+                log.error("CGDisplayRemoveReconfigurationCallback failed with CGError \(status.rawValue, privacy: .public)")
+            }
+        } else {
+            lock.lock()
+            registered = false
+            lock.unlock()
         }
 
         let center = NotificationCenter.default
@@ -214,12 +233,22 @@ final class DisplayMonitoringService {
             return
         }
         pendingDelivery = nil
+        let generation = deliveryGeneration
         lock.unlock()
 
         let displays = discovery.currentDisplays()
         Task { @MainActor [weak self] in
-            self?.onDisplaysChanged?(displays)
+            // stop() bumps the generation; a delivery already scheduled when
+            // the service was torn down must not mutate AppState afterwards.
+            guard let self, self.isCurrentDelivery(generation) else { return }
+            self.onDisplaysChanged?(displays)
         }
+    }
+
+    private func isCurrentDelivery(_ generation: UInt64) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return running && generation == deliveryGeneration
     }
 
     private func handleWillSleep() {

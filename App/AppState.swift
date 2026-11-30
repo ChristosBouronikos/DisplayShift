@@ -168,7 +168,13 @@ final class AppState: ObservableObject {
     /// Updates state from a list already read by the monitoring service.
     func refreshDisplays(_ current: [DisplayInfo]) {
         displays = current
+        let previousState = connectionState
         connectionState = connectionStateResolver(current)
+        if connectionState == .ready, previousState != .ready {
+            // A display error (e.g. "no external monitor") must not linger
+            // after the display reconnects and the state returns to ready.
+            lastError = nil
+        }
         detectedArrangement = ArrangementDetector.detect(
             builtIn: current.first { $0.isBuiltIn },
             external: current.first { $0.isExternal }
@@ -208,17 +214,18 @@ final class AppState: ObservableObject {
         }
         // A custom layout has no preset to reverse, so tell Swap where the
         // external display actually sits. Presets already carry that side.
+        // Compare midpoints on the inferred axis: orientation tolerates up to
+        // 1 pt of overlap, so strict edge tests could miss a valid side.
         var externalSide: ArrangementPolicy.ExternalSide?
         if detectedArrangement == .custom,
-           let builtIn = builtInDisplay, let external = externalDisplay {
-            if external.frame.maxX <= builtIn.frame.minX {
-                externalSide = .left
-            } else if external.frame.minX >= builtIn.frame.maxX {
-                externalSide = .right
-            } else if external.frame.minY >= builtIn.frame.maxY {
-                externalSide = .above
-            } else if external.frame.maxY <= builtIn.frame.minY {
-                externalSide = .below
+           let builtIn = builtInDisplay, let external = externalDisplay,
+           let orientation {
+            switch orientation {
+            case .horizontal:
+                externalSide = external.frame.midX <= builtIn.frame.midX ? .left : .right
+            case .vertical:
+                // Global CG coordinates grow downward: smaller y is above.
+                externalSide = external.frame.midY <= builtIn.frame.midY ? .above : .below
             }
         }
 
@@ -367,12 +374,11 @@ final class AppState: ObservableObject {
         for saved in snapshot.displays {
             guard let live = displays.first(where: { $0.id == saved.id }) else { return false }
             if live.logicalSize != saved.logicalSize { return false }
-            // Also reject a snapshot whose stored origins no longer match, so
-            // a layout the user has since rearranged is treated as stale.
-            if abs(live.frame.minX - saved.frame.minX) > 1
-                || abs(live.frame.minY - saved.frame.minY) > 1 {
-                return false
-            }
+            // Validate the connected displays (identity + geometry), not
+            // their origins: the snapshot deliberately records the PRE-change
+            // layout, so its origins can never match the post-change live
+            // layout. A user-rearranged layout is still undoable — undo means
+            // "restore the arrangement that preceded our change".
         }
         return true
     }
@@ -495,7 +501,10 @@ final class AppState: ObservableObject {
     // MARK: - Login item
 
     func setLaunchAtLogin(_ enabled: Bool) {
-        guard enabled != launchAtLogin else { return }
+        // Trust the live SMAppService status, not the cached UI value — an
+        // external change in System Settings must not turn the toggle into a
+        // silent no-op.
+        guard enabled != loginItem.isEnabled else { return }
         do {
             try loginItem.setEnabled(enabled)
             launchAtLogin = loginItem.isEnabled

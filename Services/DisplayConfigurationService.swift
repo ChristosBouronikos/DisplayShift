@@ -239,7 +239,8 @@ final class DisplayConfigurationService: ArrangementApplying, ArrangementRestori
         let option: CGConfigureOption = permanent ? .permanently : .forSession
         let completeError = completeConfig(configuration, option)
         guard completeError == .success else {
-            cancel(configuration, reason: "completeFailed")
+            // CGCompleteDisplayConfiguration consumes the ref even on failure;
+            // cancelling with it would pass an invalid ref to CoreGraphics.
             clearConfiguration()
             log.error("CGCompleteDisplayConfiguration failed with CGError \(completeError.rawValue, privacy: .public)")
             throw DisplayConfigurationError.completeFailed
@@ -332,7 +333,7 @@ final class DisplayConfigurationService: ArrangementApplying, ArrangementRestori
             clearConfiguration()
             log.notice("Rolled back to the previous display arrangement")
         } else {
-            cancel(configuration, reason: "rollbackCompleteFailed")
+            // Complete consumed the rollback config ref; never cancel it.
             clearConfiguration()
             log.error("Rollback failed: CGCompleteDisplayConfiguration returned CGError \(completeError.rawValue, privacy: .public)")
         }

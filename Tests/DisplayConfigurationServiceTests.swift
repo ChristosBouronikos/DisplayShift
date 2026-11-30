@@ -130,7 +130,9 @@ final class DisplayConfigurationServiceTests: XCTestCase {
         XCTAssertEqual(recorder.cancelCount, 1)
     }
 
-    func testCompleteFailureCancelsTheTransaction() async throws {
+    /// CGCompleteDisplayConfiguration consumes the config ref even on error;
+    /// cancelling afterwards would pass an invalid ref to CoreGraphics.
+    func testCompleteFailureDoesNotCancelConsumedConfig() async throws {
         let pair = try readyDisplays()
         provider.displays = [pair.builtIn, pair.external]
         recorder.setCompleteError(.failure)
@@ -140,7 +142,7 @@ final class DisplayConfigurationServiceTests: XCTestCase {
         XCTAssertEqual(error, .completeFailed)
         XCTAssertEqual(recorder.beginCount, 1)
         XCTAssertEqual(recorder.origins.count, 2)
-        XCTAssertEqual(recorder.cancelCount, 1)
+        XCTAssertEqual(recorder.cancelCount, 0, "a completed (even failed) config must never be cancelled")
         XCTAssertFalse(service.isReconfiguring)
     }
 
@@ -244,13 +246,15 @@ final class DisplayConfigurationServiceTests: XCTestCase {
         XCTAssertEqual(recorder.origins[3].y, 4000)
     }
 
-    func testRollbackCompletionFailureCancelsTheRollbackTransaction() async {
+    /// The rollback complete also consumes its ref; never cancel afterwards.
+    func testRollbackCompletionFailureDoesNotCancelConsumedConfig() async {
         provider.displays = [
             TestDisplays.make(id: 1, size: builtInSize, origin: .zero, isBuiltIn: true, isPrimary: true),
             TestDisplays.make(id: 2, size: externalSize, origin: CGPoint(x: 4000, y: 4000), isBuiltIn: false)
         ]
         // The requested change "completes" but never verifies; the rollback
-        // transaction then fails to complete and must be cancelled.
+        // transaction then fails to complete. Its consumed ref must not be
+        // cancelled.
         recorder.setCompleteErrorsInOrder([.success, .failure])
 
         let error = await applyError()
@@ -258,7 +262,7 @@ final class DisplayConfigurationServiceTests: XCTestCase {
         XCTAssertEqual(error, .verificationFailed)
         XCTAssertEqual(recorder.beginCount, 2)
         XCTAssertEqual(recorder.completeOptions.count, 2)
-        XCTAssertEqual(recorder.cancelCount, 1, "a failed rollback transaction must be cancelled")
+        XCTAssertEqual(recorder.cancelCount, 0, "a failed rollback complete must not be cancelled")
     }
 
     // MARK: - Concurrency guard

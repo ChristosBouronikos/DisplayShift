@@ -1,6 +1,6 @@
 # DisplayShift — Testing Record
 
-Last updated: 2026-11-30 (final verification pass — 145 automated tests + on-hardware smoke test)
+Last updated: 2026-11-30 (final verification pass — 148 automated tests + on-hardware smoke test + adversarial bug hunts)
 
 ## Environment
 
@@ -21,7 +21,7 @@ All three commands were run against `DisplayShift.xcodeproj` (re-generated with
 1. `xcodebuild -project DisplayShift.xcodeproj -scheme DisplayShift -configuration Debug build`
    → `** BUILD SUCCEEDED **`
 2. `xcodebuild -project DisplayShift.xcodeproj -scheme DisplayShift test`
-   → `** TEST SUCCEEDED **` — **145 tests, 0 failures**:
+   → `** TEST SUCCEEDED **` — **148 tests, 0 failures**:
 
    | Suite | Tests | Failures |
    |---|---|---|
@@ -29,15 +29,15 @@ All three commands were run against `DisplayShift.xcodeproj` (re-generated with
    | DisplayConfigurationServiceTests | 21 | 0 |
    | DisplayLayoutEngineTests | 19 | 0 |
    | EngineEdgeCaseTests | 19 | 0 |
-   | GeometryValidatorTests | 17 | 0 |
+   | GeometryValidatorTests | 18 | 0 |
    | GlobalHotkeyServiceTests | 13 | 0 |
-   | PreferencesTests | 26 | 0 |
-   | UndoAndRememberTests | 12 | 0 |
-   | **Total** | **145** | **0** |
+   | PreferencesTests | 27 | 0 |
+   | UndoAndRememberTests | 13 | 0 |
+   | **Total** | **148** | **0** |
 
    Sample tail of the final run:
    ```
-        Executed 145 tests, with 0 failures (0 unexpected) in 4.395 (5.367) seconds
+        Executed 148 tests, with 0 failures (0 unexpected) in 2.413 (2.469) seconds
    ** TEST SUCCEEDED **
    ```
 3. `xcodebuild -project DisplayShift.xcodeproj -scheme DisplayShift -configuration Release build`
@@ -45,6 +45,36 @@ All three commands were run against `DisplayShift.xcodeproj` (re-generated with
 
 No signing overrides were needed on the command line; the ad-hoc identity from
 `project.yml` was sufficient.
+
+## Adversarial bug hunts and fixes (final pass)
+
+Five independent read-only reviewers (free OpenCode Go models) traced the
+code paths after the earlier audits. Confirmed and fixed:
+
+- **Undo rejected its own snapshot** — the staleness check compared the
+  pre-change origins with the post-change live layout. Removed the origin
+  comparison (validation is about connected displays); regression test now
+  simulates the real post-apply layout.
+- **Invalid CoreGraphics ref after complete** — `CGCompleteDisplayConfiguration`
+  consumes the ref even on error; both error paths now clear it without
+  calling `CGCancelDisplayConfiguration`. The two tests that expected a cancel
+  were corrected to the SDK ownership contract.
+- **Callback-context use-after-free** — both callback services now release the
+  retained `userInfo` box only after successful removal, and monitoring can
+  retry a previously failed removal.
+- **Snapshot identity consistency** — validation, AppState's undo gate and
+  restore now agree: changed runtime IDs and reused IDs with a different
+  stable identity or geometry are rejected.
+- **Swap from tiny-overlap custom layout** — side detection now uses frame
+  midpoints on the inferred orientation axis instead of strict edge tests.
+- **Invalid persisted presets** — decoded presets are normalized by
+  orientation, so a corrupt payload can't make Apply Horizontal go vertical.
+- **Distribution integrity** — bundle metadata now credits Christos
+  Bouronikos under GPL-3.0, the LICENSE is bundled inside the .app, and
+  README/DEVELOPMENT explain GPL §6 source obligations for sharing binaries.
+
+Full evidence: `Docs/reviews/bughunt-*.md`. All fixes were re-verified with the
+148-test suite and a fresh Debug + Release build.
 
 ## Smoke test (automated, performed on real hardware)
 

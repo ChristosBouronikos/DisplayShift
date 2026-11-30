@@ -148,18 +148,17 @@ struct DisplayPreviewView: View {
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 3)
                     .padding(.vertical, 2)
-            } else if rect.width > 12 && rect.height > 8 {
-                // Compact diagram: the full name no longer fits, so a short
-                // marker keeps the built-in/external distinction on a
-                // non-color channel (§9.9, §15.9, §16.9). Shown in preset and
-                // settings previews too, where labels are otherwise suppressed.
-                Text(item.isBuiltIn ? "Mac" : "Ext")
-                    .font(.system(size: 8, weight: .semibold))
+            } else {
+                // Keep a non-color distinction on EVERY rendered size: tiny
+                // preset rectangles use a single letter at a smaller size.
+                let tiny = rect.width <= 12 || rect.height <= 8
+                Text(tiny ? (item.isBuiltIn ? "M" : "E") : (item.isBuiltIn ? "Mac" : "Ext"))
+                    .font(.system(size: tiny ? 5 : 8, weight: .semibold))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.5)
+                    .minimumScaleFactor(0.4)
                     .foregroundStyle(.secondary)
-                    .padding(.horizontal, 2)
-                    .padding(.vertical, 1)
+                    .padding(.horizontal, tiny ? 0 : 2)
+                    .padding(.vertical, tiny ? 0 : 1)
             }
 
             if item.isPrimary && rect.height > 16 {

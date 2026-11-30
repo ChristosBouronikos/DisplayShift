@@ -263,6 +263,18 @@ observed it.
 
 ## Code signing and notarization
 
+### Distributing GPL-3.0 builds
+
+DisplayShift is GPL-3.0. Section 6 of the licence requires anyone who
+conveys a binary to also provide the Corresponding Source under the same
+licence, with copyright and licence notices intact. The GitHub repository
+is private: before sharing a build, add the recipient to the repository,
+make it public, or ship a source archive alongside the binary. A copy of
+the licence is bundled inside the app at `Contents/Resources/LICENSE` —
+keep it when re-packaging. An ad-hoc build is only practical for personal
+use or technical friends who can right-click → Open; use Developer ID and
+notarization for general distribution. Never disable Gatekeeper.
+
 The project and both scripts sign with `CODE_SIGN_IDENTITY="-"`, an
 **ad-hoc** signature. That is enough for the app to run on the Mac that
 built it and is fine for personal use, but it is not a trust identity:

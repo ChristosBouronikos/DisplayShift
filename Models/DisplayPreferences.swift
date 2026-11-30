@@ -73,13 +73,20 @@ struct DisplayPreferences: Codable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = DisplayPreferences.restoreDefaults
 
-        preferredHorizontal = try container.decodeIfPresent(ArrangementPreset.self, forKey: .preferredHorizontal) ?? defaults.preferredHorizontal
-        preferredVertical = try container.decodeIfPresent(ArrangementPreset.self, forKey: .preferredVertical) ?? defaults.preferredVertical
+        // Normalize persisted presets: an older/corrupt payload must never
+        // make "Apply Horizontal" execute a vertical arrangement (or vice
+        // versa). Invalid values fall back to the factory default.
+        let decodedHorizontal = try container.decodeIfPresent(ArrangementPreset.self, forKey: .preferredHorizontal)
+        preferredHorizontal = decodedHorizontal?.isHorizontal == true ? decodedHorizontal! : defaults.preferredHorizontal
+        let decodedVertical = try container.decodeIfPresent(ArrangementPreset.self, forKey: .preferredVertical)
+        preferredVertical = decodedVertical?.isHorizontal == false ? decodedVertical! : defaults.preferredVertical
         horizontalAlignment = try container.decodeIfPresent(AlignmentMode.self, forKey: .horizontalAlignment) ?? defaults.horizontalAlignment
         verticalAlignment = try container.decodeIfPresent(AlignmentMode.self, forKey: .verticalAlignment) ?? defaults.verticalAlignment
         rememberLastUsed = try container.decodeIfPresent(Bool.self, forKey: .rememberLastUsed) ?? defaults.rememberLastUsed
-        lastUsedHorizontal = try container.decodeIfPresent(ArrangementPreset.self, forKey: .lastUsedHorizontal)
-        lastUsedVertical = try container.decodeIfPresent(ArrangementPreset.self, forKey: .lastUsedVertical)
+        let decodedLastHorizontal = try container.decodeIfPresent(ArrangementPreset.self, forKey: .lastUsedHorizontal)
+        lastUsedHorizontal = decodedLastHorizontal?.isHorizontal == true ? decodedLastHorizontal : nil
+        let decodedLastVertical = try container.decodeIfPresent(ArrangementPreset.self, forKey: .lastUsedVertical)
+        lastUsedVertical = decodedLastVertical?.isHorizontal == false ? decodedLastVertical : nil
         permanentConfiguration = try container.decodeIfPresent(Bool.self, forKey: .permanentConfiguration) ?? defaults.permanentConfiguration
         directClickMode = try container.decodeIfPresent(Bool.self, forKey: .directClickMode) ?? defaults.directClickMode
         showConfirmation = try container.decodeIfPresent(Bool.self, forKey: .showConfirmation) ?? defaults.showConfirmation

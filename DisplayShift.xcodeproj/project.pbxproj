@@ -16,6 +16,7 @@
 		3FDAFFFDA411FA50C3FE7B67 /* SupportingProtocols.swift in Sources */ = {isa = PBXBuildFile; fileRef = A83B9C9584C5D8FFE73F4EA8 /* SupportingProtocols.swift */; };
 		3FF27A5DCEAA9CCC721103B6 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44C0CA248AAFA6AC9B5C0CE7 /* AppDelegate.swift */; };
 		414434F2C3020B0ED7378ECF /* DisplayInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 267782035BCC4FA49D82681B /* DisplayInfo.swift */; };
+		47E87DBF6B885D6B041C2B9C /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 49EFC5FE045FF19C01552FE0 /* LICENSE */; };
 		4BC6E1AAD29D99EFA84F2464 /* EngineEdgeCaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4FEA3E133D06462508BAB8D /* EngineEdgeCaseTests.swift */; };
 		54FD684915521449A39FCB9A /* DisplayStatusView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E58FD16435FD3D87EA50A46A /* DisplayStatusView.swift */; };
 		559BD3325801EED7D5DD0AF6 /* TestDoubles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 089E660A2DE5E42E198A41C7 /* TestDoubles.swift */; };
@@ -79,6 +80,7 @@
 		38D52AD83C07EC3110A8833B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		4059B44FD7C6F5C21E91015D /* GeometryValidatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeometryValidatorTests.swift; sourceTree = "<group>"; };
 		44C0CA248AAFA6AC9B5C0CE7 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		49EFC5FE045FF19C01552FE0 /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
 		4A790DB1AE3C6BE69CD9B363 /* ArrangementDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArrangementDetectorTests.swift; sourceTree = "<group>"; };
 		5891B0D54783E8775AF870E4 /* ShortcutSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutSettingsView.swift; sourceTree = "<group>"; };
 		599A5E769E757A832FD56C13 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
@@ -222,6 +224,7 @@
 				2C232B5185AD5F8F36BD0D95 /* Services */,
 				A606DF98FB7B9D5862DD9CEA /* Tests */,
 				1C399F0A664D7ABAEF681137 /* Views */,
+				49EFC5FE045FF19C01552FE0 /* LICENSE */,
 				F487FC35313B87253DA6C430 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -319,6 +322,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9803AAD43DAD5146DEAEFEC7 /* Assets.xcassets in Resources */,
+				47E87DBF6B885D6B041C2B9C /* LICENSE in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

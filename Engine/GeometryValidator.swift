@@ -106,31 +106,33 @@ enum GeometryValidator {
     }
 
     /// Returns `true` when `snapshot` still applies to the connected displays:
-    /// same display count, every captured display still present, and nothing
-    /// mirrored. A display counts as present when its runtime ID is connected,
-    /// or — because runtime IDs are recycled — when its persistent identifier
-    /// and logical size match a connected display.
+    /// same display count, every captured display still present with the same
+    /// role, logical size and (where known) stable persistent identifier, and
+    /// nothing mirrored. Runtime IDs are the sole identity key here: a changed
+    /// ID means the display is treated as stale, which keeps validation,
+    /// AppState's undo gate and the configuration service's restore in sync.
     static func validateSnapshot(_ snapshot: DisplaySnapshot, currentDisplays: [DisplayInfo]) -> Bool {
         guard snapshot.displays.count == currentDisplays.count else { return false }
         guard !currentDisplays.isEmpty else { return false }
         guard !currentDisplays.contains(where: { $0.isMirrored }) else { return false }
         guard !snapshot.displays.contains(where: { $0.isMirrored }) else { return false }
+        // One live display must not satisfy two captured entries.
+        guard Set(snapshot.displays.map(\.id)).count == snapshot.displays.count else { return false }
 
-        let currentIDs = Set(currentDisplays.map(\.id))
+        let currentByID = Dictionary(
+            currentDisplays.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
         return snapshot.displays.allSatisfy { captured in
-            if currentIDs.contains(captured.id) {
-                return true
-            }
-            // Runtime display IDs are recycled after a reconnect, so a changed
-            // ID alone does not prove the display was replaced. Fall back to the
-            // stable identifier plus the logical size.
-            guard let persistentIdentifier = captured.persistentIdentifier else {
+            guard let live = currentByID[captured.id] else { return false }
+            guard live.isBuiltIn == captured.isBuiltIn else { return false }
+            guard live.logicalSize == captured.logicalSize else { return false }
+            if let savedID = captured.persistentIdentifier,
+               let liveID = live.persistentIdentifier,
+               savedID != liveID {
                 return false
             }
-            return currentDisplays.contains { current in
-                current.persistentIdentifier == persistentIdentifier
-                    && current.logicalSize == captured.logicalSize
-            }
+            return true
         }
     }
 

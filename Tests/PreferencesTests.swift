@@ -419,4 +419,22 @@ final class PreferencesTests: XCTestCase {
 
         XCTAssertTrue(store.preferences.showConfirmation)
     }
+
+    /// Older/corrupt payloads with an orientation-invalid preset must not make
+    /// "Apply Horizontal" execute a vertical arrangement.
+    func testDecodedPresetsAreNormalizedByOrientation() throws {
+        let json = Data("""
+        {"preferredHorizontal":"verticalExternalAbove",
+         "preferredVertical":"horizontalExternalLeft",
+         "lastUsedHorizontal":"verticalExternalBelow",
+         "lastUsedVertical":"horizontalExternalRight"}
+        """.utf8)
+
+        let prefs = try JSONDecoder().decode(DisplayPreferences.self, from: json)
+
+        XCTAssertEqual(prefs.preferredHorizontal, .horizontalExternalLeft, "default for invalid horizontal preset")
+        XCTAssertEqual(prefs.preferredVertical, .verticalExternalAbove, "default for invalid vertical preset")
+        XCTAssertNil(prefs.lastUsedHorizontal, "last-used horizontal must be horizontal")
+        XCTAssertNil(prefs.lastUsedVertical, "last-used vertical must be vertical")
+    }
 }
