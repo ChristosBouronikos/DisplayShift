@@ -9,6 +9,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Nothing yet.
 
+## [1.0.0] - 2026-11-30
+
+First tagged release. Source available under GPL-3.0; ad-hoc signed DMG for
+local use (Developer ID signing and notarization are not yet configured).
+
+### Added
+
+- Main window with Dock icon alongside the menu-bar item and popover, and a
+  native status window explaining unsupported connection states.
+- Multiple external monitor support: a dedicated layout editor tab with drag
+  snapping, placement controls, 90-degree rotation for externals, validation,
+  Apply/Revert/Undo, and the primary display anchored.
+- About tab with author, site and support links; Settings window managed by a
+  single native opener; 183 automated tests including the shared editor.
+
+### Changed
+
+- Preferences and build metadata now report version 1.0.0.
+- Documentation and README rewritten for the public release.
+
+### Notes
+
+- Physical hardware acceptance checks (real multi-monitor apply, rotation,
+  hot-plug, sleep/wake, VoiceOver) remain outstanding; see TESTING.md.
+
 ## [0.1.0] - 2026-11-30
 
 Initial prototype. First public, source-only release.

@@ -272,8 +272,8 @@ observed it.
 DisplayShift is GPL-3.0. Section 6 of the licence requires anyone who
 conveys a binary to also provide the Corresponding Source under the same
 licence, with copyright and licence notices intact. The GitHub repository
-is private: before sharing a build, add the recipient to the repository,
-make it public, or ship a source archive alongside the binary. A copy of
+is public: point recipients at https://github.com/ChristosBouronikos/DisplayShift
+or ship a source archive alongside the binary. A copy of
 the licence is bundled inside the app at `Contents/Resources/LICENSE` —
 keep it when re-packaging. An ad-hoc build is only practical for personal
 use or technical friends who can right-click → Open; use Developer ID and

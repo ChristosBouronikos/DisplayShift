@@ -6,7 +6,7 @@
 # but Gatekeeper warns other people and may refuse to open it after download.
 #
 # Distributing to others requires a Developer ID Application certificate,
-# hardened runtime, notarization, and stapling — see README.md
+# hardened runtime, notarization, and stapling — see DEVELOPMENT.md
 # ("Code signing and notarization"). Never disable Gatekeeper as a workaround.
 #
 # Usage:

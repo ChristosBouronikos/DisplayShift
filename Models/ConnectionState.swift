@@ -26,7 +26,8 @@ enum ConnectionState: String, Codable {
     case externalOnly
     /// The two displays are mirroring each other.
     case mirrored
-    /// More than one external display; the presets do not apply.
+    /// More than one built-in display; this is unsupported. Multiple
+    /// external displays reach `.ready` and use the layout editor.
     case unsupportedMultipleDisplays
     /// A CoreGraphics reconfiguration is in flight.
     case reconfiguring
