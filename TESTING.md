@@ -1,6 +1,6 @@
 # DisplayShift — Testing Record
 
-Last updated: 2026-11-30 (final integration pass)
+Last updated: 2026-11-30 (final verification pass — 145 automated tests + on-hardware smoke test)
 
 ## Environment
 
@@ -21,20 +21,23 @@ All three commands were run against `DisplayShift.xcodeproj` (re-generated with
 1. `xcodebuild -project DisplayShift.xcodeproj -scheme DisplayShift -configuration Debug build`
    → `** BUILD SUCCEEDED **`
 2. `xcodebuild -project DisplayShift.xcodeproj -scheme DisplayShift test`
-   → `** TEST SUCCEEDED **` — **76 tests, 0 failures**:
+   → `** TEST SUCCEEDED **` — **145 tests, 0 failures**:
 
    | Suite | Tests | Failures |
    |---|---|---|
    | ArrangementDetectorTests | 18 | 0 |
+   | DisplayConfigurationServiceTests | 21 | 0 |
    | DisplayLayoutEngineTests | 19 | 0 |
-   | GeometryValidatorTests | 15 | 0 |
-   | PreferencesTests | 24 | 0 |
-   | **Total** | **76** | **0** |
+   | EngineEdgeCaseTests | 19 | 0 |
+   | GeometryValidatorTests | 17 | 0 |
+   | GlobalHotkeyServiceTests | 13 | 0 |
+   | PreferencesTests | 26 | 0 |
+   | UndoAndRememberTests | 12 | 0 |
+   | **Total** | **145** | **0** |
 
-   Sample tail of the run:
+   Sample tail of the final run:
    ```
-   Test Suite 'All tests' passed at 2026-11-30 02:02:42.251.
-        Executed 76 tests, with 0 failures (0 unexpected) in 0.286 (0.754) seconds
+        Executed 145 tests, with 0 failures (0 unexpected) in 4.395 (5.367) seconds
    ** TEST SUCCEEDED **
    ```
 3. `xcodebuild -project DisplayShift.xcodeproj -scheme DisplayShift -configuration Release build`
@@ -42,6 +45,25 @@ All three commands were run against `DisplayShift.xcodeproj` (re-generated with
 
 No signing overrides were needed on the command line; the ad-hoc identity from
 `project.yml` was sufficient.
+
+## Smoke test (automated, performed on real hardware)
+
+Run against the built binaries on the development machine (DELL S2722QC 3840×2160
+external as primary + built-in Retina LCD) — full report in
+`Docs/reviews/smoke-test.md`:
+
+| Criterion | Result |
+|---|---|
+| Launch | PASS — process up, coordinator started ~0.5 s after `open` |
+| Alive through 165 s idle | PASS — same PID at 38 s / 105 s / 165 s, no restart |
+| Idle CPU | PASS — **0.0 %** at all three samples |
+| Idle memory | PASS — ~24–25 MB steady state (one 67 MB startup transient from mapped frameworks; target is < 50 MB sustained) |
+| App errors in OSLog | PASS — none from `app.displayshift` |
+| Display arrangement untouched at launch | PASS — before/after `system_profiler` profiles identical |
+| Clean quit (SIGTERM) | PASS — process exits, coordinator teardown logged |
+
+A shorter re-smoke after the final rebuild (Release configuration) confirmed the
+same: launch, 20 s alive at 0.0 % CPU, clean SIGTERM quit.
 
 ## Fixes required to get here
 
@@ -75,6 +97,45 @@ Compile fixes (code):
 
 Test fixes: **none** — no test file was modified; no test contradicted the
 pinned spec.
+
+### Subsequent fix passes (audited)
+
+After the integration pass, independent audits (`Docs/reviews/`) drove further
+fixes, each verified by standalone `swiftc -typecheck` and the final 145-test
+in-project run:
+
+- **Engine/services**: snapshot validation now also matches by persistent
+  identifier + size when runtime IDs were recycled; swap-from-custom can
+  reverse the external display's *actual* side (`ArrangementPolicy.ExternalSide`,
+  wired in `AppState.swapDisplays()`); `CGCancelDisplayConfiguration` return
+  codes checked and logged; rollback-completion failure now cancels the
+  rollback transaction; dead `onSnapshotCaptured` path removed; CG/Carbon
+  callback `userData` lifetimes made symmetrical via retained boxes; the
+  Carbon event handler is removed when zero shortcuts remain.
+- **UI/AppState**: popover animation gated on Reduce Motion
+  (`NSWorkspace.accessibilityDisplayShouldReduceMotion`, re-checked per
+  open); Undo shows its configurable shortcut; compact diagrams never rely on
+  colour alone ("Ext"/"Mac" markers at small sizes); the `.error` state has
+  its own honest message; shortcut-recording cancel state matches its
+  VoiceOver label; command buttons speak their shortcuts; popover width
+  clamped to 300–360 pt; snapshot origin staleness check (1 pt tolerance);
+  active-display count corrected.
+- **Coverage**: `EngineEdgeCaseTests` (odd-dimension rounding direction
+  pinned to half-away-from-zero, HiDPI classifier contract, portrait external
+  geometry) and `UndoAndRememberTests` (preferred-vs-remembered policy,
+  last-used recording through the real AppState with protocol fakes, undo
+  restores the pre-change snapshot exactly once, stale-refusal on disconnect
+  and on origin drift).
+- **Startup observability**: the coordinator now logs the display inventory,
+  detected arrangement, connection state and hotkey-registration outcome.
+
+One documented interpretation: Toggle from a custom arrangement whose
+orientation cannot be inferred assumes the current orientation is horizontal
+and therefore targets the vertical preset. The spec's literal wording
+("otherwise apply the preferred horizontal configuration") can be read
+differently; the behaviour is pinned by
+`PreferencesTests.testToggleFromCustomWithoutOrientationDefaultsToHorizontal`
+and changing it is a one-line decision for the author.
 
 ## Manual hardware acceptance checklist
 

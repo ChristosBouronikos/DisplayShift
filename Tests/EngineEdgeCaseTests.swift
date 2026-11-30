@@ -351,10 +351,11 @@ final class EngineEdgeCaseTests: XCTestCase {
             "HiDPI",
             pixelSize: CGSize(width: 2560, height: 1440),
             logicalSize: CGSize(width: 1440, height: 2560))
-        // A rotated panel that *is* 2x on its long axis still reports 2x.
+        // A rotated panel that *is* 2x on both axes (pixel axes swap together
+        // with the logical axes) still reports 2x.
         assertScalingDescription(
             "HiDPI (2x)",
-            pixelSize: CGSize(width: 5120, height: 2880),
+            pixelSize: CGSize(width: 2880, height: 5120),
             logicalSize: CGSize(width: 1440, height: 2560))
     }
 

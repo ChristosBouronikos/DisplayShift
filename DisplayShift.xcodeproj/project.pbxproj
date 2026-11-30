@@ -52,6 +52,7 @@
 		D76DFD7A4A745B0B7A5CB5AA /* DisplayConfigurationError.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8CA69E822EF90C141C6D370 /* DisplayConfigurationError.swift */; };
 		ECD58C6FE5977E7FD6EDFE6C /* PresetGridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F1FF6447393A34028BDA31D /* PresetGridView.swift */; };
 		FECCEF8735742DBD7DDA13F8 /* ShortcutSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5891B0D54783E8775AF870E4 /* ShortcutSettingsView.swift */; };
+		FF8BEC76360DB917EFA9EBF8 /* UndoAndRememberTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9923488FA0687523BA31211B /* UndoAndRememberTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -93,6 +94,7 @@
 		82DC2E2A9FCB6316F221A3FE /* DisplayPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayPreviewView.swift; sourceTree = "<group>"; };
 		8BB7AAC14904DAB54FFFA46A /* AppCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppCoordinator.swift; sourceTree = "<group>"; };
 		98BA4415CA0B6C0499AA8E3C /* StatusItemCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusItemCoordinator.swift; sourceTree = "<group>"; };
+		9923488FA0687523BA31211B /* UndoAndRememberTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UndoAndRememberTests.swift; sourceTree = "<group>"; };
 		9AAA25B541E35DEE3979AE18 /* DisplayMonitoringService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayMonitoringService.swift; sourceTree = "<group>"; };
 		9DBF505FED610144EF8BCFE4 /* DisplayLayoutEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayLayoutEngine.swift; sourceTree = "<group>"; };
 		9EE85249FD7F3C205AD1D336 /* DiagnosticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiagnosticsService.swift; sourceTree = "<group>"; };
@@ -195,6 +197,7 @@
 				5AD18B3D11AA48110B81A1A5 /* GlobalHotkeyServiceTests.swift */,
 				F574F2CE4B7F85919E2B01CE /* PreferencesTests.swift */,
 				089E660A2DE5E42E198A41C7 /* TestDoubles.swift */,
+				9923488FA0687523BA31211B /* UndoAndRememberTests.swift */,
 			);
 			path = Tests;
 			sourceTree = "<group>";
@@ -377,6 +380,7 @@
 				273337292BB7E81B17FBD284 /* GlobalHotkeyServiceTests.swift in Sources */,
 				C80502E0C95BE4D8A8B649B9 /* PreferencesTests.swift in Sources */,
 				559BD3325801EED7D5DD0AF6 /* TestDoubles.swift in Sources */,
+				FF8BEC76360DB917EFA9EBF8 /* UndoAndRememberTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
