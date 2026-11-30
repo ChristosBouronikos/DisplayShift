@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="420" viewBox="0 0 960 560" role="img" aria-labelledby="map-title map-desc" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
+  <title id="map-title">How the four DisplayShift arrangements relate</title>
+  <desc id="map-desc">Map of the four display arrangements. Swap, control-option-S, mirrors the two displays within an orientation: external left ↔ external right and external above ↔ built-in above. Toggle, control-option-D, flips between the horizontal and vertical worlds. The primary display designation is never changed.</desc>
+
+  <defs>
+    <marker id="map-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#57606a"/>
+    </marker>
+  </defs>
+
+  <!-- ======== top-left card: External Left ======== -->
+  <g transform="translate(40,30)">
+    <rect x="0" y="0" width="360" height="210" rx="8" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="16" y="28" font-size="14" font-weight="600" fill="#1f2328">External Left</text>
+    <rect x="288" y="12" width="56" height="22" rx="6" fill="#ddf4ff"/>
+    <text x="316" y="27" font-size="12" font-weight="600" fill="#0969da" text-anchor="middle">⌃⌥H</text>
+    <rect x="70" y="90" width="120" height="68" rx="6" fill="#0969da" stroke="#0550ae"/>
+    <text x="130" y="128" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">Ext</text>
+    <rect x="190" y="91.5" width="100" height="65" rx="6" fill="#8c959f" stroke="#6e7781"/>
+    <text x="240" y="128" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">Mac</text>
+  </g>
+
+  <!-- ======== top-right card: External Right ======== -->
+  <g transform="translate(560,30)">
+    <rect x="0" y="0" width="360" height="210" rx="8" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="16" y="28" font-size="14" font-weight="600" fill="#1f2328">External Right</text>
+    <rect x="288" y="12" width="56" height="22" rx="6" fill="#ddf4ff"/>
+    <text x="316" y="27" font-size="12" font-weight="600" fill="#0969da" text-anchor="middle">⌃⌥H</text>
+    <rect x="70" y="91.5" width="100" height="65" rx="6" fill="#8c959f" stroke="#6e7781"/>
+    <text x="120" y="128" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">Mac</text>
+    <rect x="170" y="90" width="120" height="68" rx="6" fill="#0969da" stroke="#0550ae"/>
+    <text x="230" y="128" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">Ext</text>
+  </g>
+
+  <!-- ======== bottom-left card: External Above ======== -->
+  <g transform="translate(40,320)">
+    <rect x="0" y="0" width="360" height="210" rx="8" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="16" y="28" font-size="14" font-weight="600" fill="#1f2328">External Above</text>
+    <rect x="288" y="12" width="56" height="22" rx="6" fill="#ddf4ff"/>
+    <text x="316" y="27" font-size="12" font-weight="600" fill="#0969da" text-anchor="middle">⌃⌥V</text>
+    <rect x="120" y="57.5" width="120" height="68" rx="6" fill="#0969da" stroke="#0550ae"/>
+    <text x="180" y="96" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">Ext</text>
+    <rect x="130" y="125.5" width="100" height="65" rx="6" fill="#8c959f" stroke="#6e7781"/>
+    <text x="180" y="162" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">Mac</text>
+  </g>
+
+  <!-- ======== bottom-right card: Built-in Above ======== -->
+  <g transform="translate(560,320)">
+    <rect x="0" y="0" width="360" height="210" rx="8" fill="#f6f8fa" stroke="#d0d7de"/>
+    <text x="16" y="28" font-size="14" font-weight="600" fill="#1f2328">Built-in Above</text>
+    <rect x="288" y="12" width="56" height="22" rx="6" fill="#ddf4ff"/>
+    <text x="316" y="27" font-size="12" font-weight="600" fill="#0969da" text-anchor="middle">⌃⌥V</text>
+    <rect x="130" y="57.5" width="100" height="65" rx="6" fill="#8c959f" stroke="#6e7781"/>
+    <text x="180" y="94" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">Mac</text>
+    <rect x="120" y="122.5" width="120" height="68" rx="6" fill="#0969da" stroke="#0550ae"/>
+    <text x="180" y="161" font-size="11" font-weight="600" fill="#ffffff" text-anchor="middle">Ext</text>
+  </g>
+
+  <!-- ======== swap arrows (within each orientation) ======== -->
+  <line x1="408" y1="135" x2="552" y2="135" stroke="#57606a" stroke-width="2" marker-start="url(#map-arrow)" marker-end="url(#map-arrow)"/>
+  <rect x="415" y="123" width="130" height="24" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text x="480" y="139" font-size="12" font-weight="600" fill="#1f2328" text-anchor="middle">Swap — ⌃⌥S</text>
+
+  <line x1="408" y1="425" x2="552" y2="425" stroke="#57606a" stroke-width="2" marker-start="url(#map-arrow)" marker-end="url(#map-arrow)"/>
+  <rect x="415" y="413" width="130" height="24" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text x="480" y="429" font-size="12" font-weight="600" fill="#1f2328" text-anchor="middle">Swap — ⌃⌥S</text>
+
+  <!-- ======== toggle arrows (between orientations) ======== -->
+  <line x1="220" y1="248" x2="220" y2="312" stroke="#57606a" stroke-width="2" marker-start="url(#map-arrow)" marker-end="url(#map-arrow)"/>
+  <rect x="150" y="268" width="140" height="24" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text x="220" y="284" font-size="12" font-weight="600" fill="#1f2328" text-anchor="middle">Toggle — ⌃⌥D</text>
+
+  <line x1="740" y1="248" x2="740" y2="312" stroke="#57606a" stroke-width="2" marker-start="url(#map-arrow)" marker-end="url(#map-arrow)"/>
+  <rect x="670" y="268" width="140" height="24" rx="12" fill="#f6f8fa" stroke="#d0d7de"/>
+  <text x="740" y="284" font-size="12" font-weight="600" fill="#1f2328" text-anchor="middle">Toggle — ⌃⌥D</text>
+
+  <!-- ======== footnote ======== -->
+  <text x="480" y="552" font-size="12" fill="#57606a" text-anchor="middle">Primary display designation is never changed by DisplayShift</text>
+</svg>
