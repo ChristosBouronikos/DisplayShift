@@ -32,12 +32,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Owns the visible status window for unsupported display states.
     private var statusWindowCoordinator: StatusWindowCoordinator?
 
+    /// Owns the main application window shown on every launch.
+    private var mainWindowCoordinator: MainWindowCoordinator?
+
     // MARK: - NSApplicationDelegate
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        // `LSUIElement` already makes the app an accessory; this is
-        // belt-and-braces so no window ever steals focus at launch.
-        NSApp.setActivationPolicy(.accessory)
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
 
         coordinator.openSettings = { [weak self] in
             self?.openSettings()
@@ -47,12 +49,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let statusWindowCoordinator = StatusWindowCoordinator(appState: coordinator.appState)
         statusWindowCoordinator.observe()
         self.statusWindowCoordinator = statusWindowCoordinator
+
+        let mainWindowCoordinator = MainWindowCoordinator(
+            appState: coordinator.appState,
+            openSettings: { [weak self] in self?.openSettings() },
+            quit: { NSApp.terminate(nil) }
+        )
+        self.mainWindowCoordinator = mainWindowCoordinator
+        mainWindowCoordinator.show()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        mainWindowCoordinator?.teardown()
+        mainWindowCoordinator = nil
         statusWindowCoordinator?.teardown()
         statusWindowCoordinator = nil
         coordinator.stop()
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            mainWindowCoordinator?.show()
+        }
+        return flag
     }
 
     // MARK: - Settings

@@ -57,6 +57,18 @@ buttons and a hint about the menu-bar icon. Verified by capturing the actual
 screen after launch (screenshot: `Docs/reviews/status-window-visual-check.png`
 in the working session). All 148 tests still pass after this change.
 
+## Main window and Dock icon (verified on screen)
+
+Per the author's request the app is no longer menu-bar-only: `LSUIElement` is
+false, activation policy is `.regular`, and a native main window opens on every
+launch (and again when the Dock icon is clicked with no visible windows). The
+menu-bar status item and popover remain available. Verified by capturing the
+screen after relaunching the packaged Release build: DisplayShift was
+frontmost in the Dock/menu, and the window showed "Ready / 2 displays", the
+live arrangement preview, the four primary controls, the 2×2 preset grid with
+the active preset highlighted, and the secondary controls. All 148 tests pass
+after this change.
+
 ## Adversarial bug hunts and fixes (final pass)
 
 Five independent read-only reviewers (free OpenCode Go models) traced the
