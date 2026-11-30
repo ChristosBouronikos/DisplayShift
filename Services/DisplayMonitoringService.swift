@@ -43,10 +43,11 @@ final class DisplayMonitoringService {
     private let queue = DispatchQueue(label: "app.displayshift.monitoring")
     private let lock = NSLock()
     private var pendingDelivery: DispatchWorkItem?
-    /// Bumped on stop so in-flight main-actor deliveries become no-ops.
+    /// Identifies the newest event, including sleep and stop invalidation.
     private var deliveryGeneration: UInt64 = 0
     private var observerTokens: [NSObjectProtocol] = []
     private var running = false
+    private var sleeping = false
     private var registered = false
 
     /// Keeps the CoreGraphics callback's `userInfo` alive for exactly as long as
@@ -83,6 +84,7 @@ final class DisplayMonitoringService {
             return
         }
         running = true
+        sleeping = false
         lock.unlock()
 
         let pointer = Unmanaged.passRetained(CallbackContext(service: self)).toOpaque()
@@ -124,7 +126,7 @@ final class DisplayMonitoringService {
                 object: nil,
                 queue: .main
             ) { [weak self] _ in
-                self?.scheduleDelivery()
+                self?.handleDidWake()
             }
         ]
 
@@ -209,14 +211,15 @@ final class DisplayMonitoringService {
     // MARK: - Debouncing
 
     private func scheduleDelivery() {
-        let work = DispatchWorkItem { [weak self] in
-            self?.deliver()
-        }
-
         lock.lock()
-        guard running else {
+        guard running && !sleeping else {
             lock.unlock()
             return
+        }
+        deliveryGeneration &+= 1
+        let generation = deliveryGeneration
+        let work = DispatchWorkItem { [weak self] in
+            self?.deliver(generation: generation)
         }
         let previous = pendingDelivery
         pendingDelivery = work
@@ -226,20 +229,18 @@ final class DisplayMonitoringService {
         queue.asyncAfter(deadline: .now() + debounce, execute: work)
     }
 
-    private func deliver() {
+    private func deliver(generation: UInt64) {
         lock.lock()
-        guard running else {
+        guard running && !sleeping && generation == deliveryGeneration else {
             lock.unlock()
             return
         }
         pendingDelivery = nil
-        let generation = deliveryGeneration
         lock.unlock()
 
         let displays = discovery.currentDisplays()
         Task { @MainActor [weak self] in
-            // stop() bumps the generation; a delivery already scheduled when
-            // the service was torn down must not mutate AppState afterwards.
+            // A newer event, sleep or stop invalidates this hardware read.
             guard let self, self.isCurrentDelivery(generation) else { return }
             self.onDisplaysChanged?(displays)
         }
@@ -248,16 +249,25 @@ final class DisplayMonitoringService {
     private func isCurrentDelivery(_ generation: UInt64) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        return running && generation == deliveryGeneration
+        return running && !sleeping && generation == deliveryGeneration
     }
 
     private func handleWillSleep() {
         // Drop queued work: waking up always produces its own events.
         lock.lock()
+        sleeping = true
+        deliveryGeneration &+= 1
         let pending = pendingDelivery
         pendingDelivery = nil
         lock.unlock()
         pending?.cancel()
         log.notice("System is going to sleep; pausing display delivery")
+    }
+
+    private func handleDidWake() {
+        lock.lock()
+        sleeping = false
+        lock.unlock()
+        scheduleDelivery()
     }
 }

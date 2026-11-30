@@ -54,11 +54,12 @@ final class MainWindowCoordinator {
             self.hostingController = hosting
 
             let w = NSWindow(contentViewController: hosting)
-            w.title = "DisplayShift"
+            w.title = "DisplayShift by Bouronikos Christos"
             w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             w.isReleasedWhenClosed = false
             w.delegate = nil
-            w.setContentSize(NSSize(width: 400, height: 560))
+            w.setContentSize(NSSize(width: 660, height: 660))
+            w.contentMinSize = NSSize(width: 600, height: 600)
             w.center()
             self.window = w
         }

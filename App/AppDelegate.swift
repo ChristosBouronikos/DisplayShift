@@ -15,25 +15,23 @@
 // along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 import AppKit
+import SwiftUI
 
 /// Application delegate. Owns the coordinator (created as a stored property so
 /// the SwiftUI entry point can reach `appState` for the Settings scene) and
-/// manages the accessory lifecycle.
+/// manages the main window and menu bar lifecycle.
 ///
 /// The class is `@MainActor`: all delegate callbacks and the coordinator run
 /// on the main actor.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
 
-    /// Set by `applicationDidFinishLaunching` so the menu bar's gear button
-    /// opens the SwiftUI `Settings` scene through AppKit.
+    /// Shared state for the main window, Settings and menu bar.
     let coordinator = AppCoordinator()
-
-    /// Owns the visible status window for unsupported display states.
-    private var statusWindowCoordinator: StatusWindowCoordinator?
 
     /// Owns the main application window shown on every launch.
     private var mainWindowCoordinator: MainWindowCoordinator?
+    private var settingsWindowController: NSWindowController?
 
     // MARK: - NSApplicationDelegate
 
@@ -44,11 +42,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         coordinator.openSettings = { [weak self] in
             self?.openSettings()
         }
+        coordinator.openMainWindow = { [weak self] in self?.mainWindowCoordinator?.show() }
         coordinator.start()
-
-        let statusWindowCoordinator = StatusWindowCoordinator(appState: coordinator.appState)
-        statusWindowCoordinator.observe()
-        self.statusWindowCoordinator = statusWindowCoordinator
 
         let mainWindowCoordinator = MainWindowCoordinator(
             appState: coordinator.appState,
@@ -60,10 +55,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        settingsWindowController?.close()
+        settingsWindowController = nil
         mainWindowCoordinator?.teardown()
         mainWindowCoordinator = nil
-        statusWindowCoordinator?.teardown()
-        statusWindowCoordinator = nil
         coordinator.stop()
     }
 
@@ -76,11 +71,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Settings
 
-    /// Opens the SwiftUI `Settings` window. `showSettingsWindow:` is the
-    /// AppKit action the SwiftUI `Settings` scene installs; it is a
-    /// private-by-name selector, so it is spelled out here.
+    /// Own the Settings window explicitly: the legacy SwiftUI selector is a
+    /// no-op on newer macOS releases for these manually hosted windows.
     func openSettings() {
+        if settingsWindowController == nil {
+            let hosting = NSHostingController(rootView: SettingsView(appState: coordinator.appState))
+            let window = NSWindow(contentViewController: hosting)
+            window.title = "DisplayShift Settings"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.setContentSize(NSSize(width: 560, height: 480))
+            window.center()
+            settingsWindowController = NSWindowController(window: window)
+        }
+        settingsWindowController?.showWindow(nil)
+        settingsWindowController?.window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
     }
 }

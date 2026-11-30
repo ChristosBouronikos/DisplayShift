@@ -1,6 +1,6 @@
 # DisplayShift
 
-**Instantly arrange your MacBook + external monitor from the menu bar.**
+**Arrange your Mac displays, from one external monitor to a full desk setup.**
 
 ![Platform](https://img.shields.io/badge/platform-macOS%2013%2B-blue)
 ![Swift](https://img.shields.io/badge/Swift-5-orange)
@@ -13,34 +13,48 @@ GPL-3.0 licensed
 
 ## What it does
 
-DisplayShift is a menu-bar utility (`LSUIElement`, no Dock icon) that answers
-the common two-display question — "which side is my monitor on today?" —
-without a trip through System Settings' drag-and-drop arrangement diagram.
-Only display *origins* are ever changed: resolution, scaling, refresh rate,
-HDR, rotation, colour profile, brightness, mirroring and the primary
-designation are left untouched. Every change runs through one guarded
-CoreGraphics transaction with bounded verification and a single rollback on
-failure. Undo restores the arrangement in effect before the last change —
-including custom arrangements made in System Settings. The app is fully
-offline and event-driven (no polling).
+DisplayShift opens a native window and has both a Dock icon and a menu-bar
+shortcut. The **Single External** and **Multiple Externals** tabs share the same
+draggable layout editor with portrait/landscape rotation. Single External
+also has a compact Quick Presets menu for staging four arrangements. It opens
+automatically when more than one active external monitor is detected.
 
-- Menu-bar utility with four one-click arrangements for a MacBook plus one
+Preview edits stay local until **Apply Layout**. The main display stays fixed;
+other displays snap at their edges, and overlapping or disconnected drafts
+cannot be applied. Select a monitor to rotate it or position it with the
+Left/Right/Above/Below buttons; double-clicking an external monitor also turns
+it 90° in the preview. **Revert Preview** discards unapplied edits.
+The **About** tab contains author contact details and the PayPal donation link.
+Settings opens from the gear button or Command-comma.
+
+The four presets change origins only. The editor also changes an external
+monitor's rotation when requested; it never rotates the built-in panel or
+changes the primary designation. Rotation uses a dynamically checked private
+macOS MonitorPanel interface, so support depends on macOS and the display.
+Unavailable or unverified rotation produces an error. Position changes use
+one guarded CoreGraphics transaction, with bounded verification and one
+best-effort rollback after a partially applied edit. Undo restores every
+display's saved position and rotation. The app is fully offline and
+event-driven; polling is limited to verifying an operation in progress.
+
+- Native window and menu-bar controls with four one-click arrangements for a MacBook plus one
   external monitor.
 - **Toggle** flips between horizontal and vertical; **Swap** reverses the two
   displays within the current orientation, keeping the primary display.
 - Global hotkeys and **Undo** for the previous arrangement.
 - Live preview and a 2×2 preset grid in the popover; Settings for preferred
   presets, alignment, hotkeys, launch at login, and reset to defaults.
-- Works with any MacBook and any single external monitor; nothing about make,
-  model, or resolution is hardcoded.
+- Multiple-monitor layouts support different sizes, rotated screens, and two
+  or more external displays with the lid closed. No make, model or resolution
+  is hardcoded.
 - Fully offline — no network requests, no telemetry.
 
 ## The four arrangements
 
 | | External display on the left | External display on the right |
 | --- | --- | --- |
-| **Side by side (horizontal)** | **External Left**<br/>![Diagram: an external display 2560 by 1440 on the left, the MacBook built-in display 1470 by 956 on the right, vertically centred, hotkey control-option-H](Docs/img/arrangement-horizontal-left.svg) | **External Right**<br/>![Diagram: the MacBook built-in display 1470 by 956 on the left, an external display 2560 by 1440 on the right, vertically centred, hotkey control-option-H](Docs/img/arrangement-horizontal-right.svg) |
-| **Stacked (vertical)** | **External Above**<br/>![Diagram: an external display 2560 by 1440 above the MacBook built-in display 1470 by 956, horizontally centred, hotkey control-option-V](Docs/img/arrangement-vertical-above.svg) | **External Below**<br/>![Diagram: the MacBook built-in display 1470 by 956 above an external display 2560 by 1440, horizontally centred, hotkey control-option-V](Docs/img/arrangement-vertical-below.svg) |
+| **Side by side (horizontal)** | **External Left**<br/>![Diagram: an external display 2560 by 1440 on the left, the MacBook built-in display 1470 by 956 on the right, vertically centered, hotkey control-option-H](Docs/img/arrangement-horizontal-left.svg) | **External Right**<br/>![Diagram: the MacBook built-in display 1470 by 956 on the left, an external display 2560 by 1440 on the right, vertically centered, hotkey control-option-H](Docs/img/arrangement-horizontal-right.svg) |
+| **Stacked (vertical)** | **External Above**<br/>![Diagram: an external display 2560 by 1440 above the MacBook built-in display 1470 by 956, horizontally centered, hotkey control-option-V](Docs/img/arrangement-vertical-above.svg) | **External Below**<br/>![Diagram: the MacBook built-in display 1470 by 956 above an external display 2560 by 1440, horizontally centered, hotkey control-option-V](Docs/img/arrangement-vertical-below.svg) |
 
 ### How the four arrangements relate
 
@@ -69,6 +83,8 @@ External above (⌃⌥V)             Built-in above (⌃⌥V)
 
 Global shortcuts that work while other apps are frontmost. Re-record,
 disable, or reset them in **Settings → Keyboard Shortcuts**.
+The preset, Toggle and Swap shortcuts require one built-in and one external
+display. With additional externals, use the editor; Undo works for either tab.
 
 | Action | Default shortcut | Notes |
 | --- | --- | --- |
@@ -98,8 +114,12 @@ Ships with an automated XCTest suite (`xcodebuild -project DisplayShift.xcodepro
 
 ## Limitations
 
-- Exactly two displays: one built-in plus one external. Single-display,
-  two-external and clamshell setups are reported as unsupported.
+- The single-external presets require one active built-in and one external
+  monitor. The editor requires at least two active, separate displays.
+- Display rotation uses a private macOS interface and is not suitable for an
+  App Store build. Some displays or future macOS versions may not support it.
+- Undo and rollback reject changed monitor identities, primary displays or
+  incompatible sizes rather than applying an obsolete layout.
 - No mirroring support — turn mirroring off first.
 - macOS may reposition windows when display geometry changes; DisplayShift
   never moves windows itself and cannot prevent this.

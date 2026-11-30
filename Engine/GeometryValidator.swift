@@ -111,13 +111,23 @@ enum GeometryValidator {
     /// nothing mirrored. Runtime IDs are the sole identity key here: a changed
     /// ID means the display is treated as stale, which keeps validation,
     /// AppState's undo gate and the configuration service's restore in sync.
-    static func validateSnapshot(_ snapshot: DisplaySnapshot, currentDisplays: [DisplayInfo]) -> Bool {
+    static func validateSnapshot(
+        _ snapshot: DisplaySnapshot,
+        currentDisplays: [DisplayInfo],
+        allowingRotationChangesFor rotationIDs: Set<CGDirectDisplayID> = [],
+        requireMatchingOrigins: Bool = false
+    ) -> Bool {
         guard snapshot.displays.count == currentDisplays.count else { return false }
         guard !currentDisplays.isEmpty else { return false }
         guard !currentDisplays.contains(where: { $0.isMirrored }) else { return false }
         guard !snapshot.displays.contains(where: { $0.isMirrored }) else { return false }
+        guard snapshot.displays.allSatisfy(\.isActive),
+              currentDisplays.allSatisfy(\.isActive) else { return false }
+        guard snapshot.displays.filter(\.isPrimary).map(\.id) == [snapshot.primaryID],
+              currentDisplays.filter(\.isPrimary).map(\.id) == [snapshot.primaryID] else { return false }
         // One live display must not satisfy two captured entries.
         guard Set(snapshot.displays.map(\.id)).count == snapshot.displays.count else { return false }
+        guard Set(currentDisplays.map(\.id)).count == currentDisplays.count else { return false }
 
         let currentByID = Dictionary(
             currentDisplays.map { ($0.id, $0) },
@@ -126,10 +136,21 @@ enum GeometryValidator {
         return snapshot.displays.allSatisfy { captured in
             guard let live = currentByID[captured.id] else { return false }
             guard live.isBuiltIn == captured.isBuiltIn else { return false }
-            guard live.logicalSize == captured.logicalSize else { return false }
+            let rotationChanged = live.rotation != captured.rotation
+            guard !rotationChanged || (rotationIDs.contains(captured.id) && captured.isExternal) else { return false }
+            guard [0.0, 90, 180, 270].contains(live.rotation),
+                  [0.0, 90, 180, 270].contains(captured.rotation) else { return false }
+            let axesSwapped = abs(live.rotation - captured.rotation).truncatingRemainder(dividingBy: 180) == 90
+            let expectedSize = axesSwapped
+                ? CGSize(width: captured.logicalSize.height, height: captured.logicalSize.width)
+                : captured.logicalSize
+            guard live.logicalSize == expectedSize else { return false }
+            if requireMatchingOrigins,
+               (abs(live.origin.x - captured.origin.x) > 1 || abs(live.origin.y - captured.origin.y) > 1) {
+                return false
+            }
             if let savedID = captured.persistentIdentifier,
-               let liveID = live.persistentIdentifier,
-               savedID != liveID {
+               savedID != live.persistentIdentifier {
                 return false
             }
             return true

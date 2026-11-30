@@ -38,7 +38,7 @@ struct ConnectionStatusInfo {
         case .ready:
             return ConnectionStatusInfo(
                 title: "Ready",
-                detail: "Both displays are connected and can be arranged.",
+                detail: "The connected displays can be arranged.",
                 symbolName: "checkmark.circle",
                 severity: .ready
             )
@@ -65,8 +65,8 @@ struct ConnectionStatusInfo {
             )
         case .unsupportedMultipleDisplays:
             return ConnectionStatusInfo(
-                title: "More than two displays",
-                detail: "DisplayShift supports the built-in display and one external monitor. Disconnect the extra display to arrange them.",
+                title: "Unsupported display configuration",
+                detail: "Check the connected displays in System Settings and try again.",
                 symbolName: "display.2",
                 severity: .warning
             )

@@ -18,8 +18,8 @@ import Foundation
 
 /// Restores a previously captured display layout.
 ///
-/// This is the undo counterpart to `ArrangementApplying`: the caller captures a
-/// `DisplaySnapshot` before a change and hands it back when the user asks to
+/// This is the undo counterpart to `ArrangementApplying`: the service returns a
+/// `DisplaySnapshot` after a verified change and the caller hands it back to
 /// undo. Implementations must reject snapshots that no longer match the
 /// connected displays instead of moving windows onto a vanished monitor.
 protocol ArrangementRestoring: AnyObject {

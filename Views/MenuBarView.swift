@@ -20,6 +20,7 @@ import AppKit
 /// Root content of the menu bar popover.
 struct MenuBarView: View {
     @ObservedObject var appState: AppState
+    var openMainWindow: () -> Void
     var openSettings: () -> Void
     var quit: () -> Void
 
@@ -36,6 +37,8 @@ struct MenuBarView: View {
 
             previewSection
 
+            Button("Open Display Layout Editor…", action: openMainWindow)
+
             ArrangementControlsView(appState: appState)
 
             PresetGridView(appState: appState)
@@ -49,7 +52,7 @@ struct MenuBarView: View {
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: appState.displays)
         .sheet(isPresented: $showingAbout) {
             AboutView()
-                .frame(width: 380)
+                .frame(width: 420, height: 440)
                 .padding(24)
         }
     }
@@ -61,7 +64,7 @@ struct MenuBarView: View {
         return HStack(spacing: 8) {
             AppIconView(size: 26)
             VStack(alignment: .leading, spacing: 2) {
-                Text("DisplayShift")
+                Text("DisplayShift by Bouronikos Christos")
                     .font(.headline)
                 HStack(spacing: 4) {
                     Circle()

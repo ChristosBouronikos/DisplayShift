@@ -212,7 +212,7 @@ final class DisplayDiscoveryService: DisplayProviding {
         let externalCount = active.filter(\.isExternal).count
 
         switch (builtInCount, externalCount) {
-        case (1, 1):
+        case (0...1, let externals) where externals > 0 && active.count >= 2:
             return .ready
         case (1, 0):
             return .builtInOnly

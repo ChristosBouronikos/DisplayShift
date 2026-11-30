@@ -53,13 +53,13 @@ enum ArrangementPreset: String, CaseIterable, Codable, Identifiable {
     var accessibilityDescription: String {
         switch self {
         case .horizontalExternalLeft:
-            return "Horizontal arrangement. External monitor to the left. Built-in MacBook display to the right. Vertically centred."
+            return "Horizontal arrangement. External monitor to the left. Built-in MacBook display to the right. Vertically centered."
         case .horizontalExternalRight:
-            return "Horizontal arrangement. External monitor to the right. Built-in MacBook display to the left. Vertically centred."
+            return "Horizontal arrangement. External monitor to the right. Built-in MacBook display to the left. Vertically centered."
         case .verticalExternalAbove:
-            return "Vertical arrangement. External monitor above. Built-in MacBook display below. Horizontally centred."
+            return "Vertical arrangement. External monitor above. Built-in MacBook display below. Horizontally centered."
         case .verticalExternalBelow:
-            return "Vertical arrangement. External monitor below. Built-in MacBook display above. Horizontally centred."
+            return "Vertical arrangement. External monitor below. Built-in MacBook display above. Horizontally centered."
         }
     }
 }

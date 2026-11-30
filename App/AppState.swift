@@ -108,7 +108,7 @@ final class AppState: ObservableObject {
     }
 
     var isReady: Bool {
-        connectionState == .ready
+        connectionState == .ready && displays.filter(\.isActive).count == 2 && builtInDisplay != nil
     }
 
     var canUndo: Bool {
@@ -253,6 +253,24 @@ final class AppState: ObservableObject {
         await applyTarget(preset)
     }
 
+    func apply(layout: MultiDisplayLayout) async {
+        guard beginTransaction() else { return }
+        defer { endTransaction() }
+        do {
+            lastSnapshot = try await applier.apply(layout: layout, permanent: preferences.permanentConfiguration)
+            if layout.displays.count == 2,
+               let preset = ArrangementDetector.detect(
+                   builtIn: layout.displays.first(where: \.isBuiltIn),
+                   external: layout.displays.first(where: \.isExternal)).preset {
+                recordLastUsed(preset)
+            }
+            lastError = nil
+        } catch {
+            present(error)
+        }
+        refreshDisplays(discovery.currentDisplays())
+    }
+
     func applyHorizontal() async {
         guard beginTransaction() else { return }
         defer { endTransaction() }
@@ -325,19 +343,13 @@ final class AppState: ObservableObject {
     private func applyTarget(_ preset: ArrangementPreset) async {
         pendingPreset = preset
         let alignment = alignment(for: preset)
-        // Captured before the change, but only published as undoable once the
-        // change is verified: undo always restores the last verified layout.
-        let before = captureSnapshot()
-
         do {
-            try await applier.apply(
+            let before = try await applier.apply(
                 preset: preset,
                 alignment: alignment,
                 permanent: preferences.permanentConfiguration
             )
-            if let before {
-                lastSnapshot = before
-            }
+            lastSnapshot = before
             recordLastUsed(preset)
             lastError = nil
             refreshDisplays(discovery.currentDisplays())
@@ -359,28 +371,9 @@ final class AppState: ObservableObject {
             : .center
     }
 
-    private func captureSnapshot() -> DisplaySnapshot? {
-        let current = discovery.currentDisplays()
-        guard !current.isEmpty else { return nil }
-        let primaryID = current.first(where: { $0.isPrimary })?.id ?? current[0].id
-        return DisplaySnapshot(displays: current, primaryID: primaryID, capturedAt: Date())
-    }
-
     private func snapshotMatchesCurrentDisplays(_ snapshot: DisplaySnapshot) -> Bool {
-        guard !displays.isEmpty else { return false }
-        let liveIDs = Set(displays.map(\.id))
-        let savedIDs = Set(snapshot.displays.map(\.id))
-        guard liveIDs == savedIDs else { return false }
-        for saved in snapshot.displays {
-            guard let live = displays.first(where: { $0.id == saved.id }) else { return false }
-            if live.logicalSize != saved.logicalSize { return false }
-            // Validate the connected displays (identity + geometry), not
-            // their origins: the snapshot deliberately records the PRE-change
-            // layout, so its origins can never match the post-change live
-            // layout. A user-rearranged layout is still undoable — undo means
-            // "restore the arrangement that preceded our change".
-        }
-        return true
+        GeometryValidator.validateSnapshot(snapshot, currentDisplays: displays,
+                                           allowingRotationChangesFor: Set(snapshot.displays.filter(\.isExternal).map(\.id)))
     }
 
     /// The blocking failure for the current connection state, or `nil` when
@@ -388,7 +381,7 @@ final class AppState: ObservableObject {
     private func connectionErrorMessage() -> String? {
         switch connectionState {
         case .ready:
-            return nil
+            return isReady ? nil : DisplayConfigurationError.unsupportedMultipleDisplays.errorDescription
         case .builtInOnly:
             return DisplayConfigurationError.builtInOnly.errorDescription
         case .externalOnly:
@@ -591,14 +584,15 @@ final class AppState: ObservableObject {
     /// Used only when no resolver is injected. `AppCoordinator` passes
     /// `DisplayDiscoveryService.connectionState(for:)`.
     nonisolated static func defaultConnectionState(_ displays: [DisplayInfo]) -> ConnectionState {
-        guard !displays.isEmpty else { return .builtInOnly }
+        let displays = displays.filter(\.isActive)
+        guard !displays.isEmpty else { return .error }
         if displays.contains(where: { $0.isMirrored }) { return .mirrored }
 
         let builtIn = displays.filter { $0.isBuiltIn }
         let external = displays.filter { $0.isExternal }
 
-        if external.count > 1 || builtIn.count > 1 { return .unsupportedMultipleDisplays }
-        if builtIn.count == 1 && external.count == 1 { return .ready }
+        if builtIn.count > 1 { return .unsupportedMultipleDisplays }
+        if displays.count >= 2 && !external.isEmpty { return .ready }
         if builtIn.isEmpty && !external.isEmpty { return .externalOnly }
         return .builtInOnly
     }

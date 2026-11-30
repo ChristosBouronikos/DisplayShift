@@ -24,34 +24,39 @@ struct MainWindowView: View {
     var quit: () -> Void = {}
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var showingAbout = false
+    @State private var workspace: DisplayWorkspace = .single
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
 
-            if appState.connectionState != .ready {
-                DisplayStatusView(state: appState.connectionState)
+            TabView(selection: $workspace) {
+                DisplayLayoutEditorView(appState: appState, workspace: .single)
+                    .padding(14)
+                    .tabItem { Text("Single External") }
+                    .tag(DisplayWorkspace.single)
+
+                DisplayLayoutEditorView(appState: appState, workspace: .multiple)
+                    .padding(14)
+                    .tabItem { Text("Multiple Externals") }
+                    .tag(DisplayWorkspace.multiple)
+
+                AboutView()
+                    .tabItem { Text("About") }
+                    .tag(DisplayWorkspace.about)
             }
-
-            previewSection
-
-            ArrangementControlsView(appState: appState)
-
-            PresetGridView(appState: appState)
 
             Divider()
 
             bottomRow
         }
         .padding(16)
-        .frame(width: 400)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: appState.displays)
-        .sheet(isPresented: $showingAbout) {
-            AboutView()
-                .frame(width: 380)
-                .padding(24)
+        .frame(minWidth: 568, minHeight: 568)
+        .onAppear { workspace = DisplayWorkspace.defaultTab(for: appState.displays) }
+        .onChange(of: appState.displays.filter { $0.isActive && $0.isExternal }.count) { _ in
+            if workspace != .about { workspace = DisplayWorkspace.defaultTab(for: appState.displays) }
         }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: appState.displays)
     }
 
     // MARK: - Header
@@ -61,7 +66,7 @@ struct MainWindowView: View {
         return HStack(spacing: 10) {
             AppIconView(size: 32)
             VStack(alignment: .leading, spacing: 2) {
-                Text("DisplayShift")
+                Text("DisplayShift by Bouronikos Christos")
                     .font(.title3)
                     .fontWeight(.semibold)
                 HStack(spacing: 4) {
@@ -81,42 +86,6 @@ struct MainWindowView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .accessibilityLabel(Text(appState.displayCountText))
-        }
-    }
-
-    // MARK: - Preview
-
-    private var previewSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text("Current arrangement")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-                if appState.isApplying || appState.pendingPreset != nil {
-                    HStack(spacing: 4) {
-                        ProgressView()
-                            .controlSize(.mini)
-                        Text("Applying…")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("Applying arrangement"))
-                }
-            }
-
-            DisplayPreviewView(displays: appState.displays, height: 110)
-                .padding(6)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color(nsColor: .windowBackgroundColor))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
-                )
-                .accessibilityElement(children: .contain)
         }
     }
 
@@ -159,7 +128,7 @@ struct MainWindowView: View {
             .accessibilityLabel(Text("Settings"))
 
             Button {
-                showingAbout = true
+                workspace = .about
             } label: {
                 Image(systemName: "info.circle")
             }

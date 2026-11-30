@@ -16,9 +16,8 @@
 
 import SwiftUI
 
-/// SwiftUI entry point. The visible scene is only the Settings window; the
-/// menu bar lives in `StatusItemCoordinator` (built by `AppCoordinator`), so
-/// there is no `MenuBarExtra` here.
+/// SwiftUI supplies Settings. AppDelegate owns the main AppKit window and
+/// AppCoordinator owns the menu bar item.
 @main
 struct DisplayShiftApp: App {
 
@@ -27,6 +26,12 @@ struct DisplayShiftApp: App {
     var body: some Scene {
         Settings {
             SettingsView(appState: appDelegate.coordinator.appState)
+        }
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { appDelegate.openSettings() }
+                    .keyboardShortcut(",", modifiers: .command)
+            }
         }
     }
 }

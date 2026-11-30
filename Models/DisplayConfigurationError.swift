@@ -36,6 +36,9 @@ enum DisplayConfigurationError: LocalizedError, Equatable {
     case invalidLayout(String)
     case snapshotStale
     case noUndoAvailable
+    case rotationUnavailable(displayID: CGDirectDisplayID)
+    case rotationFailed(displayID: CGDirectDisplayID)
+    case recoveryUnconfirmed
 
     var errorDescription: String? {
         switch self {
@@ -48,7 +51,7 @@ enum DisplayConfigurationError: LocalizedError, Equatable {
         case .mirrored:
             return "The displays are mirroring each other. Turn off mirroring to arrange them separately."
         case .unsupportedMultipleDisplays:
-            return "More than one external display is connected. DisplayShift supports one external monitor at a time."
+            return "Use the Multiple Externals tab to arrange more than one external monitor."
         case .clamshellMode:
             return "The MacBook lid is closed, so the built-in display is unavailable. Open the lid to use display arrangements."
         case .beginFailed:
@@ -56,7 +59,7 @@ enum DisplayConfigurationError: LocalizedError, Equatable {
         case .configureOriginFailed(let displayID):
             return "macOS could not position display \(displayID). The arrangement was not applied."
         case .completeFailed:
-            return "macOS could not commit the display configuration. The previous arrangement is still in effect."
+            return "macOS could not commit the display configuration. Check the current arrangement before trying again."
         case .verificationFailed:
             return "The displays did not end up in the requested arrangement. They may have snapped back."
         case .reconfigurationInProgress:
@@ -73,6 +76,12 @@ enum DisplayConfigurationError: LocalizedError, Equatable {
             return "The saved arrangement no longer matches the connected displays."
         case .noUndoAvailable:
             return "There is no previous arrangement to restore."
+        case .rotationUnavailable(let displayID):
+            return "Rotation is unavailable for display \(displayID) on this Mac. You can still move it, or change its rotation in System Settings."
+        case .rotationFailed(let displayID):
+            return "macOS did not confirm the rotation of display \(displayID). Check the connected displays and try again."
+        case .recoveryUnconfirmed:
+            return "Rotation did not settle and recovery could not be confirmed. Check your displays in System Settings before trying again."
         }
     }
 }

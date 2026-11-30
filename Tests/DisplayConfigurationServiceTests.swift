@@ -291,12 +291,279 @@ final class DisplayConfigurationServiceTests: XCTestCase {
         XCTAssertEqual(error, .reconfigurationInProgress)
 
         release.signal()
-        try await first.value
+        _ = try await first.value
 
         XCTAssertFalse(service.isReconfiguring)
     }
 
     // MARK: - Restore
+
+    func testCustomLayoutAppliesAndUndoesEveryDisplayIncludingRotation() async throws {
+        let pair = try readyDisplays()
+        let third = TestDisplays.make(id: 3, size: externalSize, origin: CGPoint(x: -2560, y: 0), isBuiltIn: false)
+        let original = [pair.builtIn, pair.external, third]
+        provider.displays = original
+        var layout = MultiDisplayLayout(displays: original)
+        layout.rotate(displayID: 3)
+        layout.place(displayID: 3, beside: pair.builtIn.id, side: .above)
+        let provider = self.provider!
+        let recorder = self.recorder!
+        var rotations: [(CGDirectDisplayID, Int)] = []
+        service.canRotate = { _ in true }
+        service.rotateDisplay = { id, degrees in
+            rotations.append((id, degrees))
+            guard let index = provider.displays.firstIndex(where: { $0.id == id }) else { return false }
+            let size = provider.displays[index].logicalSize
+            provider.displays[index].logicalSize = CGSize(width: size.height, height: size.width)
+            provider.displays[index].rotation = Double(degrees)
+            return true
+        }
+        service.completeConfig = { _, option in
+            for target in recorder.origins.suffix(provider.displays.count) {
+                if let index = provider.displays.firstIndex(where: { $0.id == target.displayID }) {
+                    provider.displays[index].origin = CGPoint(x: Int(target.x), y: Int(target.y))
+                }
+            }
+            return recorder.complete(option: option)
+        }
+
+        let before = try await service.apply(layout: layout, permanent: false)
+        XCTAssertEqual(before.displays, original)
+        XCTAssertEqual(provider.displays, layout.displays)
+        XCTAssertEqual(recorder.origins.map(\.displayID), original.map(\.id))
+        XCTAssertEqual(rotations.map { $0.1 }, [90])
+
+        try await service.restore(snapshot: before, permanent: false)
+        XCTAssertEqual(provider.displays, original)
+        XCTAssertEqual(rotations.map { $0.1 }, [90, 0])
+        XCTAssertEqual(recorder.completeOptions, [CGConfigureOption.forSession.rawValue, CGConfigureOption.forSession.rawValue])
+    }
+
+    func testCustomLayoutRejectsStaleDraftBeforeRotationOrConfiguration() async throws {
+        let pair = try readyDisplays()
+        var layout = MultiDisplayLayout(displays: [pair.builtIn, pair.external])
+        layout.rotate(displayID: pair.external.id)
+        provider.displays = [pair.builtIn, pair.external]
+        provider.displays[1].origin.x += 100
+        service.rotateDisplay = { _, _ in XCTFail("must reject stale draft before rotation"); return true }
+
+        do {
+            try await service.apply(layout: layout, permanent: false)
+            XCTFail("expected snapshotStale")
+        } catch let error as DisplayConfigurationError {
+            XCTAssertEqual(error, .snapshotStale)
+        }
+        assertNoTransactionStarted()
+    }
+
+    func testUnavailableRotationDoesNotChangeAnyDisplay() async throws {
+        let pair = try readyDisplays()
+        var layout = MultiDisplayLayout(displays: [pair.builtIn, pair.external])
+        layout.rotate(displayID: pair.external.id)
+        provider.displays = [pair.builtIn, pair.external]
+        service.canRotate = { _ in false }
+        service.rotateDisplay = { _, _ in XCTFail("unsupported rotation must not be attempted"); return true }
+
+        do {
+            try await service.apply(layout: layout, permanent: false)
+            XCTFail("expected rotationUnavailable")
+        } catch let error as DisplayConfigurationError {
+            XCTAssertEqual(error, .rotationUnavailable(displayID: pair.external.id))
+        }
+        assertNoTransactionStarted()
+    }
+
+    func testPartialRotationFailureRollsBackAllDisplaysOnce() async throws {
+        let pair = try readyDisplays()
+        let third = TestDisplays.make(id: 3, size: externalSize, origin: CGPoint(x: -2560, y: 0), isBuiltIn: false)
+        let original = [pair.builtIn, pair.external, third]
+        provider.displays = original
+        var layout = MultiDisplayLayout(displays: original)
+        layout.rotate(displayID: pair.external.id)
+        layout.rotate(displayID: third.id)
+        layout.place(displayID: third.id, beside: pair.builtIn.id, side: .left)
+        let provider = self.provider!
+        var rotations: [(CGDirectDisplayID, Int)] = []
+        service.canRotate = { _ in true }
+        service.rotateDisplay = { id, degrees in
+            rotations.append((id, degrees))
+            if id == third.id { return false }
+            let index = provider.displays.firstIndex(where: { $0.id == id })!
+            let size = provider.displays[index].logicalSize
+            provider.displays[index].logicalSize = CGSize(width: size.height, height: size.width)
+            provider.displays[index].rotation = Double(degrees)
+            return true
+        }
+
+        do {
+            try await service.apply(layout: layout, permanent: false)
+            XCTFail("expected rotationFailed")
+        } catch let error as DisplayConfigurationError {
+            XCTAssertEqual(error, .rotationFailed(displayID: third.id))
+        }
+        XCTAssertEqual(rotations.map { $0.0 }, [pair.external.id, third.id, pair.external.id])
+        XCTAssertEqual(rotations.map { $0.1 }, [90, 90, 0])
+        XCTAssertEqual(provider.displays, original)
+        XCTAssertEqual(recorder.beginCount, 1, "only the single rollback transaction should begin")
+        XCTAssertEqual(recorder.origins.map(\.displayID), original.map(\.id))
+    }
+
+    func testReplacementDuringRotationPreflightIsRejectedBeforeMutation() async throws {
+        let pair = try readyDisplays()
+        provider.displays = [pair.builtIn, pair.external]
+        var layout = MultiDisplayLayout(displays: provider.displays)
+        layout.rotate(displayID: pair.external.id)
+        let provider = self.provider!
+        service.canRotate = { _ in
+            provider.displays[1].persistentIdentifier = "replacement-monitor"
+            return true
+        }
+        service.rotateDisplay = { _, _ in XCTFail("must not rotate a replacement monitor"); return false }
+
+        do {
+            try await service.apply(layout: layout, permanent: false)
+            XCTFail("expected snapshotStale")
+        } catch let error as DisplayConfigurationError {
+            XCTAssertEqual(error, .snapshotStale)
+        }
+        assertNoTransactionStarted()
+    }
+
+    func testLayoutMovedDuringRotationPreflightIsNotOverwritten() async throws {
+        let pair = try readyDisplays()
+        provider.displays = [pair.builtIn, pair.external]
+        var layout = MultiDisplayLayout(displays: provider.displays)
+        layout.rotate(displayID: pair.external.id)
+        let provider = self.provider!
+        service.canRotate = { _ in provider.displays[1].origin.x += 100; return true }
+        service.rotateDisplay = { _, _ in XCTFail("must reject moved baseline before rotation"); return false }
+
+        do {
+            try await service.apply(layout: layout, permanent: false)
+            XCTFail("expected snapshotStale")
+        } catch let error as DisplayConfigurationError {
+            XCTAssertEqual(error, .snapshotStale)
+        }
+        XCTAssertEqual(provider.displays[1].origin.x, pair.external.origin.x + 100)
+        assertNoTransactionStarted()
+    }
+
+    func testOriginFailureDoesNotReverseAnUnrequestedRotation() async throws {
+        let pair = try readyDisplays()
+        provider.displays = [pair.builtIn, pair.external]
+        let provider = self.provider!
+        let recorder = self.recorder!
+        service.rotateDisplay = { _, _ in XCTFail("origin-only apply must not reverse another app's rotation"); return false }
+        service.completeConfig = { _, option in
+            provider.displays[1].rotation = 90
+            provider.displays[1].logicalSize = CGSize(width: self.externalSize.height, height: self.externalSize.width)
+            return recorder.complete(option: option)
+        }
+
+        let error = await applyError()
+
+        XCTAssertEqual(error, .verificationFailed)
+        XCTAssertEqual(provider.displays[1].rotation, 90)
+        XCTAssertEqual(recorder.beginCount, 1)
+    }
+
+    func testTimedOutRotationRequestsCompensationAndReportsUnconfirmedRecovery() async throws {
+        let pair = try readyDisplays()
+        provider.displays = [pair.builtIn, pair.external]
+        var layout = MultiDisplayLayout(displays: provider.displays)
+        layout.rotate(displayID: pair.external.id)
+        var requests: [Int] = []
+        service.canRotate = { _ in true }
+        // The accepted 90-degree request never becomes visible during the
+        // bounded wait; observing the original angle is not proof it was cancelled.
+        service.rotateDisplay = { _, degrees in requests.append(degrees); return true }
+
+        do {
+            try await service.apply(layout: layout, permanent: false)
+            XCTFail("expected unconfirmed recovery")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("recovery could not be confirmed"))
+        }
+        XCTAssertEqual(requests, [90, 0], "compensate even when the original angle is still visible")
+        XCTAssertEqual(recorder.beginCount, 1)
+    }
+
+    func testRestoreRejectsChangedPrimaryBeforeTransaction() async throws {
+        let pair = try readyDisplays()
+        let saved = [pair.builtIn, pair.external]
+        let snapshot = DisplaySnapshot(displays: saved, primaryID: pair.builtIn.id, capturedAt: Date())
+        let changed = try readyDisplays(primary: .external)
+        provider.displays = [changed.builtIn, changed.external]
+
+        do {
+            try await service.restore(snapshot: snapshot, permanent: false)
+            XCTFail("expected snapshotStale")
+        } catch let error as DisplayConfigurationError {
+            XCTAssertEqual(error, .snapshotStale)
+        }
+        assertNoTransactionStarted()
+    }
+
+    func testVerificationRejectsChangedDisplayIdentityGeometryAndActivity() async throws {
+        let pair = try readyDisplays()
+        let original = [pair.builtIn, pair.external]
+        var resized = original
+        resized[1].logicalSize.width += 100
+        var replaced = original
+        replaced[1].persistentIdentifier = "replacement-monitor"
+        var inactive = original
+        inactive[1].isActive = false
+        var mirrored = original
+        mirrored[1].isMirrored = true
+        let extra = original + [TestDisplays.make(id: 3, size: externalSize, isBuiltIn: false)]
+
+        for changed in [resized, replaced, inactive, mirrored, extra] {
+            recorder.reset()
+            provider.displays = original
+            let provider = self.provider!
+            let recorder = self.recorder!
+            service.completeConfig = { _, option in
+                let result = recorder.complete(option: option)
+                provider.displays = changed
+                return result
+            }
+
+            let error = await applyError()
+
+            XCTAssertEqual(error, .verificationFailed)
+            XCTAssertEqual(recorder.beginCount, 1, "changed displays must not be rolled back")
+        }
+    }
+
+    func testRollbackSkipsChangedIdentityGeometryAndPrimary() async throws {
+        let pair = try readyDisplays()
+        var original = [pair.builtIn, pair.external]
+        original[1].origin = CGPoint(x: 4000, y: 4000)
+        var resized = original
+        resized[1].logicalSize.width += 100
+        var replaced = original
+        replaced[1].persistentIdentifier = "replacement-monitor"
+        var primaryChanged = original
+        primaryChanged[0].isPrimary = false
+        primaryChanged[1].isPrimary = true
+
+        for changed in [resized, replaced, primaryChanged] {
+            recorder.reset()
+            provider.displays = original
+            let provider = self.provider!
+            let recorder = self.recorder!
+            service.completeConfig = { _, option in
+                let result = recorder.complete(option: option)
+                provider.displays = changed
+                return result
+            }
+
+            let error = await applyError()
+
+            XCTAssertEqual(error, .verificationFailed)
+            XCTAssertEqual(recorder.beginCount, 1, "rollback must not apply an obsolete snapshot")
+        }
+    }
 
     func testRestoreAppliesCapturedOrigins() async throws {
         let displays = [

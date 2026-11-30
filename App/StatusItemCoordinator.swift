@@ -30,6 +30,7 @@ final class StatusItemCoordinator: NSObject {
 
     private let appState: AppState
     private let openSettings: () -> Void
+    private let openMainWindow: () -> Void
     private let quit: () -> Void
     private let log = Logger(subsystem: "app.displayshift", category: "menubar")
 
@@ -38,9 +39,10 @@ final class StatusItemCoordinator: NSObject {
 
     // MARK: - Init
 
-    init(appState: AppState, openSettings: @escaping () -> Void, quit: @escaping () -> Void) {
+    init(appState: AppState, openMainWindow: @escaping () -> Void, openSettings: @escaping () -> Void, quit: @escaping () -> Void) {
         self.appState = appState
         self.openSettings = openSettings
+        self.openMainWindow = openMainWindow
         self.quit = quit
         super.init()
 
@@ -52,6 +54,10 @@ final class StatusItemCoordinator: NSObject {
         let hosting = NSHostingController(
             rootView: MenuBarView(
                 appState: appState,
+                openMainWindow: { [weak self] in
+                    self?.popover.performClose(nil)
+                    self?.openMainWindow()
+                },
                 openSettings: openSettings,
                 quit: quit
             )

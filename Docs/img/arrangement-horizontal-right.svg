@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="360" height="225" viewBox="0 0 480 300" role="img" aria-labelledby="hr-title hr-desc" font-family="-apple-system, 'Helvetica Neue', Arial, sans-serif">
   <title id="hr-title">External Right — horizontal arrangement</title>
-  <desc id="hr-desc">The MacBook built-in display, 1470 by 956, sits to the left of an external display, 2560 by 1440. The two displays are vertically centred relative to each other.</desc>
+  <desc id="hr-desc">The MacBook built-in display, 1470 by 956, sits to the left of an external display, 2560 by 1440. The two displays are vertically centered relative to each other.</desc>
 
   <!-- card background -->
   <rect x="0.5" y="0.5" width="479" height="299" rx="8" fill="#f6f8fa" stroke="#d0d7de"/>
@@ -10,11 +10,11 @@
   <rect x="400" y="17" width="60" height="26" rx="6" fill="#ddf4ff"/>
   <text x="430" y="34" font-size="13" font-weight="600" fill="#0969da" text-anchor="middle">⌃⌥H</text>
 
-  <!-- centring cue: shared horizontal midline -->
+  <!-- centering cue: shared horizontal midline -->
   <line x1="24" y1="165" x2="456" y2="165" stroke="#d0d7de" stroke-width="1.5" stroke-dasharray="6 5"/>
-  <text x="26" y="157" font-size="11" fill="#57606a">centred</text>
+  <text x="26" y="96" font-size="11" fill="#57606a">centered</text>
 
-  <!-- built-in display: 1470:956 at 154x100, vertically centred against the external display -->
+  <!-- built-in display: 1470:956 at 154x100, vertically centered against the external display -->
   <rect x="63" y="115" width="154" height="100" rx="6" fill="#8c959f" stroke="#6e7781"/>
   <text x="140" y="160" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">Built-in Display</text>
   <text x="140" y="178" font-size="11" fill="#ffffff" text-anchor="middle">1470 × 956</text>

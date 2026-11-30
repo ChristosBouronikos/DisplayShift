@@ -25,7 +25,7 @@ struct GeneralSettingsView: View {
             Section {
                 Toggle("Launch at login", isOn: launchAtLoginBinding)
                     .accessibilityLabel(Text("Launch DisplayShift at login"))
-                Text("DisplayShift starts in the menu bar when you log in.")
+                Text("DisplayShift opens its window and menu-bar controls when you log in.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -43,7 +43,7 @@ struct GeneralSettingsView: View {
                     .foregroundStyle(.secondary)
 
                 Toggle("Keep changes for this session only", isOn: sessionOnlyBinding)
-                Text("When on, arrangements are applied without saving a permanent display configuration. macOS may restore its own layout after the displays reconnect.")
+                Text("When on, display positions are session-only. Rotation changes in the editor follow macOS persistence and may remain after logout.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

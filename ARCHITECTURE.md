@@ -83,8 +83,43 @@ unit-test target lists `Tests`. A folder that is not listed is not compiled, so
 any new top-level folder — or one not yet added to the manifest — must be added
 to `project.yml` and the project regenerated.
 
-`Info.plist` sets `LSUIElement` to `true`, so the app has no Dock icon and no
-main window; the menu-bar item is its only entry point.
+`Info.plist` sets `LSUIElement` to `false`. `AppDelegate` owns a regular main
+window through `MainWindowCoordinator`; clicking the Dock icon reopens it.
+The menu-bar item remains a second entry point. Settings uses one explicitly
+owned `NSWindowController`, reopened by both gear buttons and the Command-comma
+menu command; it does not depend on the legacy SwiftUI Settings selector. Connection problems appear
+inside the main window rather than opening a separate status window.
+
+## Multiple-display editor
+
+`MainWindowView` has Single External, Multiple Externals and About tabs. The default
+is selected from the active external count, switching to the editor when a
+second external appears. The single-external controls and shortcuts reject
+larger setups instead of moving only a subset of the displays.
+
+`MultiDisplayLayout` holds an immutable baseline and mutable preview values.
+It handles edge snapping, 90-degree rotation and placement buttons with no
+hardware calls. Validation requires finite coordinates, one anchored primary,
+no overlap and an edge-connected graph. The primary is not draggable and the
+built-in panel cannot be rotated. `DisplayLayoutEditorView` is shared by both arrangement tabs. It selects
+monitors by click or picker and keeps edits local until Apply. Single External
+also offers a compact Quick Presets menu that stages positions using the
+current draft sizes and rotations. A changed display inventory
+or live layout invalidates the draft.
+
+`ArrangementApplying.apply` returns the actual pre-change `DisplaySnapshot`
+captured on the configuration queue after verification succeeds. AppState no
+longer captures a separate snapshot. Custom apply checks the draft baseline,
+preflights rotations, rotates requested externals with bounded verification,
+and configures every display origin together. Restore and the single rollback
+attempt use all captured displays. Identity, activity, role, compatible size,
+rotation and primary checks protect all paths; changed runtime IDs are stale.
+
+`DisplayRotationBridge` loads MonitorPanel dynamically and checks its methods
+before using the private orientation setter. Failures are explicit. This is
+the only private system interface, isolated behind injectable rotation closures
+in `DisplayConfigurationService`; it is not an App Store distribution path.
+The public CoreGraphics configuration APIs still handle all origins.
 
 ## State model
 
@@ -143,8 +178,8 @@ Applying an arrangement is a single guarded transaction. The service that
 implements `ArrangementApplying` performs these steps in order:
 
 1. **Refresh** the display list from hardware (never reuse a cached list).
-2. **Validate the connection state**: exactly one built-in and one external
-   display, both active, neither mirrored, lid open.
+2. **Validate the connection state**: presets require exactly one built-in and
+   one external; the editor supports any two or more active, separate displays.
 3. **Capture a snapshot** of every display's origin, size, and the primary
    display ID — this is the Undo source, and it is captured *before* anything
    changes.
@@ -179,9 +214,10 @@ Two additional guards:
   app reports the failure and leaves the system as it is. It does not thrash the
   display configuration.
 
-Because only origins are configured, resolution, scaling, refresh rate, HDR,
-rotation, colour profile, brightness, mirroring, and the primary designation are
-untouched by construction.
+Presets only configure origins. Editor rotation is a separate, explicitly
+requested operation, verified before origins are committed. No path requests
+changes to refresh rate, HDR, colour profile, brightness, mirroring or the
+primary designation.
 
 ## Geometry
 
@@ -201,7 +237,7 @@ table shows the *relative* placement before normalization:
 | Vertical, external above | external `(0, 0)`, built-in `((We − Wm) / 2, He)` |
 | Vertical, external below | built-in `(0, 0)`, external `((Wm − We) / 2, Hm)` |
 
-Alignment replaces the centring term on the cross axis, where *container* is the
+Alignment replaces the centering term on the cross axis, where *container* is the
 display already placed at the origin and *other* is the second display:
 
 - Horizontal: `top` → offset `0`; `bottom` → `containerHeight − otherHeight`.
@@ -242,10 +278,10 @@ There is no timer and no polling.
 - `NSWorkspace` notifications cover wake and sleep.
 - The app's screen-parameters notification covers AppKit-level screen changes.
 
-Events are **debounced**: a burst of callbacks from one change produces a single
-state refresh. The refresh re-reads displays, re-detects the arrangement, and
-updates the connection state and preview. Observers are removed when the
-coordinator tears down.
+Events are **debounced**. Each event carries a generation; newer events, sleep
+and stop invalidate pending and already-running reads before main-actor
+delivery. The refresh re-reads displays, re-detects the arrangement, and updates
+the connection state and preview. Observers are removed on teardown.
 
 ## Testability
 

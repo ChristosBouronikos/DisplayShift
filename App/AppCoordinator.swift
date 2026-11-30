@@ -51,6 +51,7 @@ final class AppCoordinator: ObservableObject {
     /// Opens the SwiftUI Settings window. Installed by the app delegate
     /// because the `Settings` scene lives in the app entry point.
     var openSettings: (() -> Void)?
+    var openMainWindow: (() -> Void)?
 
     // MARK: - Init
 
@@ -191,6 +192,7 @@ final class AppCoordinator: ObservableObject {
         guard statusItem == nil else { return }
         let item = StatusItemCoordinator(
             appState: appState,
+            openMainWindow: { [weak self] in self?.openMainWindow?() },
             openSettings: { [weak self] in
                 if let open = self?.openSettings { open() }
             },

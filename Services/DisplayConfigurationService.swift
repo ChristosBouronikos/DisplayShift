@@ -19,13 +19,9 @@ import CoreGraphics
 import os
 
 /// Applies and restores display arrangements through a single CoreGraphics
-/// display-configuration transaction.
-///
-/// Public APIs used: `CGBeginDisplayConfiguration`,
-/// `CGConfigureDisplayOrigin`, `CGCompleteDisplayConfiguration` and
-/// `CGCancelDisplayConfiguration`. Only display *origins* are ever changed —
-/// resolution, scaling, refresh rate, rotation, mirroring and the primary
-/// display designation are left untouched.
+/// display-configuration transaction. Presets only change origins. The editor
+/// can additionally request external rotation through the isolated private
+/// MonitorPanel bridge; the built-in panel and primary designation stay fixed.
 ///
 /// The four CoreGraphics primitives are injected as closures so the whole
 /// transaction (including rollback) can be exercised with fakes. The real
@@ -43,6 +39,8 @@ final class DisplayConfigurationService: ArrangementApplying, ArrangementRestori
     var completeConfig: CompleteConfiguration
     var cancelConfig: CancelConfiguration
     var discovery: DisplayProviding
+    var canRotate: (CGDirectDisplayID) -> Bool = { DSCanRotateDisplay($0) }
+    var rotateDisplay: (CGDirectDisplayID, Int) -> Bool = { DSRotateDisplay($0, Int32($1)) }
 
     // MARK: - State
 
@@ -96,20 +94,16 @@ final class DisplayConfigurationService: ArrangementApplying, ArrangementRestori
         return reconfiguring
     }
 
-    /// Captures the current layout synchronously on the caller's thread. Useful
-    /// for building an undo entry before calling `apply(preset:alignment:permanent:)`.
-    func captureSnapshot() -> DisplaySnapshot {
-        snapshot(from: discovery.currentDisplays())
-    }
-
     // MARK: - ArrangementApplying
 
-    func apply(preset: ArrangementPreset, alignment: AlignmentMode, permanent: Bool) async throws {
+    @discardableResult
+    func apply(preset: ArrangementPreset, alignment: AlignmentMode, permanent: Bool) async throws -> DisplaySnapshot {
         try await performTransaction { [self] in
             let displays = discovery.currentDisplays()
             let state = DisplayDiscoveryService.connectionState(for: displays)
             try Self.requireReady(state, displays: displays)
 
+            guard displays.count == 2 else { throw DisplayConfigurationError.unsupportedMultipleDisplays }
             guard let builtIn = displays.first(where: { $0.isBuiltIn && $0.isActive }),
                   let external = displays.first(where: { $0.isExternal && $0.isActive }) else {
                 throw state == .externalOnly
@@ -139,15 +133,32 @@ final class DisplayConfigurationService: ArrangementApplying, ArrangementRestori
                 throw DisplayConfigurationError.invalidLayout(String(describing: validationError))
             }
 
-            try commit(
-                origins: [
-                    (displayID: builtIn.id, origin: result.builtInOrigin),
-                    (displayID: external.id, origin: result.externalOrigin)
-                ],
-                primaryID: current.primaryID,
-                permanent: permanent,
-                rollbackSnapshot: current
-            )
+            var target = current
+            target.displays = displays.map { display in
+                var updated = display
+                updated.origin = display.isBuiltIn ? result.builtInOrigin : result.externalOrigin
+                return updated
+            }
+            try configure(target: target, before: current, permanent: permanent)
+            return current
+        }
+    }
+
+    @discardableResult
+    func apply(layout: MultiDisplayLayout, permanent: Bool) async throws -> DisplaySnapshot {
+        try await performTransaction { [self] in
+            let displays = discovery.currentDisplays()
+            try Self.requireReady(DisplayDiscoveryService.connectionState(for: displays), displays: displays)
+            guard GeometryValidator.validateSnapshot(layout.baseline, currentDisplays: displays, requireMatchingOrigins: true) else {
+                throw DisplayConfigurationError.snapshotStale
+            }
+            if let reason = layout.validationError { throw DisplayConfigurationError.invalidLayout(reason) }
+            guard GeometryValidator.validateSnapshot(layout.baseline, currentDisplays: layout.displays, allowingRotationChangesFor: Set(layout.displays.filter(\.isExternal).map(\.id))) else {
+                throw DisplayConfigurationError.snapshotStale
+            }
+            let current = snapshot(from: displays)
+            try configure(target: layout.snapshot, before: current, permanent: permanent)
+            return current
         }
     }
 
@@ -156,27 +167,69 @@ final class DisplayConfigurationService: ArrangementApplying, ArrangementRestori
     func restore(snapshot: DisplaySnapshot, permanent: Bool) async throws {
         try await performTransaction { [self] in
             let displays = discovery.currentDisplays()
-            let state = DisplayDiscoveryService.connectionState(for: displays)
-            try Self.requireReady(state, displays: displays)
-
-            guard GeometryValidator.validateSnapshot(snapshot, currentDisplays: displays),
-                  let capturedBuiltIn = snapshot.builtIn,
-                  let capturedExternal = snapshot.external,
-                  let liveBuiltIn = displays.first(where: { $0.id == capturedBuiltIn.id && $0.isBuiltIn }),
-                  let liveExternal = displays.first(where: { $0.id == capturedExternal.id && $0.isExternal }) else {
+            try Self.requireReady(DisplayDiscoveryService.connectionState(for: displays), displays: displays)
+            guard GeometryValidator.validateSnapshot(snapshot, currentDisplays: displays, allowingRotationChangesFor: Set(snapshot.displays.filter(\.isExternal).map(\.id))) else {
                 throw DisplayConfigurationError.snapshotStale
             }
+            try configure(target: snapshot, before: self.snapshot(from: displays), permanent: permanent)
+        }
+    }
 
-            let current = self.snapshot(from: displays)
-            try commit(
-                origins: [
-                    (displayID: liveBuiltIn.id, origin: capturedBuiltIn.origin),
-                    (displayID: liveExternal.id, origin: capturedExternal.origin)
-                ],
-                primaryID: snapshot.primaryID,
-                permanent: permanent,
-                rollbackSnapshot: current
-            )
+    private func configure(target: DisplaySnapshot, before: DisplaySnapshot, permanent: Bool) throws {
+        let rotations = target.displays.filter { wanted in
+            before.displays.contains { $0.id == wanted.id && $0.rotation != wanted.rotation }
+        }
+        // Preflight every rotation before changing any display.
+        for display in rotations {
+            guard display.isExternal, canRotate(display.id) else {
+                throw DisplayConfigurationError.rotationUnavailable(displayID: display.id)
+            }
+        }
+        // Capability discovery may take time. Reject outside changes before
+        // our first write, preserving the layout that the user just changed.
+        guard GeometryValidator.validateSnapshot(before, currentDisplays: discovery.currentDisplays(), requireMatchingOrigins: true) else {
+            throw DisplayConfigurationError.snapshotStale
+        }
+        var submitted: Set<CGDirectDisplayID> = []
+        var confirmed: Set<CGDirectDisplayID> = []
+        do {
+            try changeRotations(rotations, matching: before, submitted: &submitted, confirmed: &confirmed)
+            try commit(target: target, permanent: permanent)
+        } catch {
+            let unresolved = submitted.subtracting(confirmed)
+            if !submitted.isEmpty || (error as? DisplayConfigurationError) == .verificationFailed {
+                attemptRollback(snapshot: before, permanent: permanent, rotationIDs: submitted, unresolved: unresolved)
+            }
+            if !unresolved.isEmpty { throw DisplayConfigurationError.recoveryUnconfirmed }
+            throw error
+        }
+    }
+
+    private func changeRotations(
+        _ displays: [DisplayInfo], matching snapshot: DisplaySnapshot,
+        allowingRotationChangesFor allowed: Set<CGDirectDisplayID> = [],
+        submitted: inout Set<CGDirectDisplayID>, confirmed: inout Set<CGDirectDisplayID>
+    ) throws {
+        for display in displays {
+            guard GeometryValidator.validateSnapshot(snapshot, currentDisplays: discovery.currentDisplays(), allowingRotationChangesFor: allowed.union(submitted)) else {
+                throw DisplayConfigurationError.snapshotStale
+            }
+            guard rotateDisplay(display.id, Int(display.rotation)) else {
+                throw DisplayConfigurationError.rotationFailed(displayID: display.id)
+            }
+            submitted.insert(display.id)
+            var verified = false
+            // Rotation is asynchronous and can take longer than an origin change.
+            for attempt in 0..<50 {
+                if attempt > 0 { Thread.sleep(forTimeInterval: Self.verificationInterval) }
+                if let live = discovery.currentDisplays().first(where: { $0.id == display.id }),
+                   live.rotation == display.rotation, live.logicalSize == display.logicalSize {
+                    verified = true
+                    break
+                }
+            }
+            guard verified else { throw DisplayConfigurationError.rotationFailed(displayID: display.id) }
+            confirmed.insert(display.id)
         }
     }
 
@@ -184,17 +237,16 @@ final class DisplayConfigurationService: ArrangementApplying, ArrangementRestori
 
     /// Serializes transactions. The flag is claimed atomically before any work
     /// is queued, so a concurrent caller fails fast rather than waiting.
-    private func performTransaction(_ body: @escaping () throws -> Void) async throws {
+    private func performTransaction<Result>(_ body: @escaping () throws -> Result) async throws -> Result {
         guard beginReconfiguration() else {
             throw DisplayConfigurationError.reconfigurationInProgress
         }
         defer { endReconfiguration() }
 
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            workQueue.async { [self] in
+        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Result, Error>) in
+            workQueue.async {
                 do {
-                    try body()
-                    continuation.resume()
+                    continuation.resume(returning: try body())
                 } catch {
                     continuation.resume(throwing: error)
                 }
@@ -202,15 +254,13 @@ final class DisplayConfigurationService: ArrangementApplying, ArrangementRestori
         }
     }
 
-    private func commit(
-        origins: [(displayID: CGDirectDisplayID, origin: CGPoint)],
-        primaryID: CGDirectDisplayID,
-        permanent: Bool,
-        rollbackSnapshot: DisplaySnapshot?
-    ) throws {
-        let targets = try origins.map { target in
+    private func commit(target: DisplaySnapshot, permanent: Bool) throws {
+        guard GeometryValidator.validateSnapshot(target, currentDisplays: discovery.currentDisplays()) else {
+            throw DisplayConfigurationError.snapshotStale
+        }
+        let targets = try target.displays.map { target in
             (
-                displayID: target.displayID,
+                displayID: target.id,
                 x: try Self.int32Coordinate(target.origin.x),
                 y: try Self.int32Coordinate(target.origin.y)
             )
@@ -247,11 +297,8 @@ final class DisplayConfigurationService: ArrangementApplying, ArrangementRestori
         }
         clearConfiguration()
 
-        guard verify(targets: targets, primaryID: primaryID) else {
+        guard verify(targets: targets, snapshot: target) else {
             log.error("Display configuration verification failed; the requested origins were not reached")
-            if let rollbackSnapshot {
-                attemptRollback(snapshot: rollbackSnapshot, permanent: permanent)
-            }
             throw DisplayConfigurationError.verificationFailed
         }
 
@@ -263,7 +310,7 @@ final class DisplayConfigurationService: ArrangementApplying, ArrangementRestori
     /// Polls the live bounds for a short, bounded window. Never loops forever.
     private func verify(
         targets: [(displayID: CGDirectDisplayID, x: Int32, y: Int32)],
-        primaryID: CGDirectDisplayID
+        snapshot: DisplaySnapshot
     ) -> Bool {
         for attempt in 0..<Self.verificationAttempts {
             if attempt > 0 {
@@ -271,6 +318,7 @@ final class DisplayConfigurationService: ArrangementApplying, ArrangementRestori
             }
 
             let displays = discovery.currentDisplays()
+            guard GeometryValidator.validateSnapshot(snapshot, currentDisplays: displays) else { return false }
             let originsMatch = targets.allSatisfy { target in
                 guard let display = displays.first(where: { $0.id == target.displayID }) else {
                     return false
@@ -278,64 +326,41 @@ final class DisplayConfigurationService: ArrangementApplying, ArrangementRestori
                 return abs(display.origin.x - CGFloat(target.x)) <= 1
                     && abs(display.origin.y - CGFloat(target.y)) <= 1
             }
-            let primaryUnchanged = displays.contains { $0.id == primaryID && $0.isPrimary }
-
-            if originsMatch && primaryUnchanged {
+            if originsMatch {
                 return true
             }
         }
         return false
     }
 
-    /// Exactly one rollback attempt, only while both displays are still usable.
-    /// Failures are logged and never retried.
-    private func attemptRollback(snapshot: DisplaySnapshot, permanent: Bool) {
+    /// One best-effort rollback, only while every captured display still matches.
+    private func attemptRollback(
+        snapshot: DisplaySnapshot, permanent: Bool,
+        rotationIDs: Set<CGDirectDisplayID>, unresolved: Set<CGDirectDisplayID>
+    ) {
         let current = discovery.currentDisplays()
-        guard DisplayDiscoveryService.connectionState(for: current) == .ready,
-              let builtIn = snapshot.builtIn,
-              let external = snapshot.external,
-              current.contains(where: { $0.id == builtIn.id }),
-              current.contains(where: { $0.id == external.id }),
-              let builtInX = try? Self.int32Coordinate(builtIn.origin.x),
-              let builtInY = try? Self.int32Coordinate(builtIn.origin.y),
-              let externalX = try? Self.int32Coordinate(external.origin.x),
-              let externalY = try? Self.int32Coordinate(external.origin.y) else {
+        guard GeometryValidator.validateSnapshot(snapshot, currentDisplays: current, allowingRotationChangesFor: rotationIDs) else {
             log.error("Skipping rollback: the displays are no longer in a restorable state")
             return
         }
-
-        let beginError = beginConfig()
-        guard beginError == .success else {
-            log.error("Rollback could not begin: CGError \(beginError.rawValue, privacy: .public)")
-            return
-        }
-        let configuration = currentConfiguration()
-
-        let targets: [(CGDirectDisplayID, Int32, Int32)] = [
-            (builtIn.id, builtInX, builtInY),
-            (external.id, externalX, externalY)
-        ]
-        for (displayID, x, y) in targets {
-            let error = configureOrigin(displayID, x, y, configuration)
-            guard error == .success else {
-                cancel(configuration, reason: "rollbackConfigureOriginFailed")
-                clearConfiguration()
-                log.error(
-                    "Rollback aborted: CGConfigureDisplayOrigin failed for display \(displayID, privacy: .public) with CGError \(error.rawValue, privacy: .public)"
-                )
-                return
+        do {
+            // Compensate every submitted request, including an unresolved
+            // rotation whose old angle is still visible in the live inventory.
+            let rotations = snapshot.displays.filter { rotationIDs.contains($0.id) }
+            var submitted: Set<CGDirectDisplayID> = []
+            var confirmed: Set<CGDirectDisplayID> = []
+            try changeRotations(rotations, matching: snapshot, allowingRotationChangesFor: rotationIDs,
+                                submitted: &submitted, confirmed: &confirmed)
+            try commit(target: snapshot, permanent: permanent)
+            if unresolved.isEmpty {
+                log.notice("Verified rollback to the previous display arrangement")
+            } else {
+                // MonitorPanel has no completion/cancellation contract. An old
+                // request could still arrive after the compensation appears done.
+                log.error("Rollback requested; asynchronous rotation recovery remains unconfirmed")
             }
-        }
-
-        let option: CGConfigureOption = permanent ? .permanently : .forSession
-        let completeError = completeConfig(configuration, option)
-        if completeError == .success {
-            clearConfiguration()
-            log.notice("Rolled back to the previous display arrangement")
-        } else {
-            // Complete consumed the rollback config ref; never cancel it.
-            clearConfiguration()
-            log.error("Rollback failed: CGCompleteDisplayConfiguration returned CGError \(completeError.rawValue, privacy: .public)")
+        } catch {
+            log.error("Rollback failed: \(error.localizedDescription, privacy: .public)")
         }
     }
 

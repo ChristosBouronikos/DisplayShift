@@ -1,6 +1,6 @@
 # DisplayShift — Testing Record
 
-Last updated: 2026-11-30 (final verification pass — 148 automated tests + on-hardware smoke test + adversarial bug hunts)
+Last updated: 2026-11-30 (shared display editor, Settings and author tab — 183 automated tests plus native preview checks)
 
 ## Environment
 
@@ -13,7 +13,35 @@ Last updated: 2026-11-30 (final verification pass — 148 automated tests + on-h
 | Project generator | xcodegen 2.48.0 |
 | Signing | Ad-hoc (`CODE_SIGN_IDENTITY="-"`, `CODE_SIGN_STYLE=Manual`) |
 
-## Automated results (real command output)
+## Shared editor, Settings and About follow-up
+
+A fresh Debug test run passed **183 tests with zero failures**:
+`xcodebuild -project DisplayShift.xcodeproj -scheme DisplayShift -configuration Debug -derivedDataPath /tmp/displayshift-assessment-20261130 test`.
+Log: `/tmp/displayshift-ui-final-tests.log`. The corresponding Release build
+uses `-configuration Release build`; log: `/tmp/displayshift-ui-release.log`.
+
+Both arrangement tabs now instantiate `DisplayLayoutEditorView`. The single
+external tab stages presets using the draft's current orientation and logical
+sizes, with tests for both primary choices, all four presets, and refusing to
+move a subset of a larger setup. Editor preset Apply retains the existing
+remember-last-used preference behavior. The baseline remains untouched.
+
+The Settings regression failed against the original selector-based opener
+(the runtime explicitly requested SettingsLink). The replacement owns one
+native Settings window. Its test verifies opening, reuse without duplicates,
+closing and reopening. Gear buttons and Command-comma use the same opener.
+
+All four SVG diagrams were rendered with Quick Look and checked visually.
+“Centered” is consistent in the diagrams and accessibility descriptions; the
+horizontal cue labels were moved clear of the monitor rectangles. No
+“centred” remains in current diagrams, views, model descriptions or README.
+
+The About tab follows Multiple Externals and contains Bouronikos Christos,
+`https://cbouronikos.com`, `mailto:chrisbouronikos@gmail.com`, and
+`https://paypal.me/christosbouronikos`. Native checks below cover the actual
+visible controls without opening external links or changing physical displays.
+
+## Earlier automated results (historical)
 
 All three commands were run against `DisplayShift.xcodeproj` (re-generated with
 `xcodegen generate`) and succeeded:
@@ -45,6 +73,73 @@ All three commands were run against `DisplayShift.xcodeproj` (re-generated with
 
 No signing overrides were needed on the command line; the ad-hoc identity from
 `project.yml` was sufficient.
+
+## Reliability and multiple-display editor pass
+
+The previous 148-test record below is historical. A fresh run of
+`xcodebuild -project DisplayShift.xcodeproj -scheme DisplayShift -configuration Debug -derivedDataPath /tmp/displayshift-assessment-20261130 test`
+passed **179 tests with 0 failures** after the review fixes. Release built successfully with the same
+project, scheme and derived-data path and `-configuration Release build`.
+Logs for this working session are `/tmp/displayshift-reviewed-tests.log`
+and `/tmp/displayshift-final-release.log`.
+
+New coverage exercises the actual configuration service with injected effects:
+transaction-owned Undo snapshots, changed primary rejection, changed display
+identity/size/activity/mirroring, topology changes, one safe rollback, three
+monitors including portrait rotation and full restore, stale drafts,
+unavailable rotation, partial rotation failure and replacement during rotation
+preflight. The pure multi-display model covers default tab selection, mixed
+sizes, negative origins, snapping, rotation cycles, connected placement,
+overlap, disconnected screens, invalid geometry and external-only setups.
+Monitoring tests block an in-flight discovery read and prove newer events and
+sleep suppress the obsolete result; both tests failed before the fix.
+
+The final review added regressions for outside movement during capability
+checks, unrelated rotation during origin-only apply, unresolved asynchronous
+rotation requests, and notifications during sleep. Rollback only compensates
+rotations actually submitted by the operation. A timed-out request is
+compensated even if its old angle remains visible, and recovery is reported
+as unconfirmed because MonitorPanel has no cancellation/completion contract.
+The editor retains a failed draft when its live baseline is unchanged.
+Duplicate display names receive consistent numbered labels, with selected
+state and staged origins exposed to accessibility. Five Objective-C tests
+exercise complete method ABI checks without touching physical displays.
+
+Native UI checked through the actual Debug app with a built-in panel and one
+external Odyssey G5: Single External is the initial tab; Multiple Externals
+shows selectable monitors and the live layout; Rotate 90° updates the draft
+size/angle; overlap and disconnected layouts disable Apply; Right placement
+produces a valid portrait draft and enables Apply; dragging changes the draft;
+Revert restores the live layout; the built-in panel cannot rotate and the main
+display is anchored. No Apply button was pressed during UI inspection and no
+physical display setting was changed. A preview accessibility-label issue
+found in that pass was corrected by making the preview a containing element.
+
+**Not run on physical hardware:** applying portrait/landscape rotation,
+rotation availability on different macOS/display combinations, a layout with
+two physical externals, reconnect or sleep/wake during a real transaction,
+real rollback, session-only rotation persistence, and VoiceOver speech.
+Unit tests verify injected configuration/rotation calls, not those hardware
+gates. Rotation is an explicitly requested private MonitorPanel operation;
+origin changes remain public CoreGraphics transactions. A session-only
+preference controls origin persistence; MonitorPanel does not expose an
+associated session/permanent option for rotation.
+
+The final copied Release app was also inspected natively: monitor buttons
+now expose unique labels, staged origins and selected state; only the external
+monitor offers the rotate accessibility action. A portrait draft remained
+intact after switching tabs and was reverted afterward. No physical Apply
+was performed. The app was left showing the live layout in the editor.
+
+A read-only native probe of the final bridge reported the built-in panel as
+not rotatable and the connected external monitor as rotatable; both remained
+at 0 degrees. The probe checked capability only and did not call the setter.
+The verified ad-hoc Release app is copied to
+`build/reliability-multiple-displays/DisplayShift.app`.
+
+The separate unsupported-state window was removed. Connection status and
+Check Again now live in the main window; passive refreshes never reopen it.
+The two historical window sections below describe earlier builds.
 
 ## Visible unsupported-state window (verified on screen)
 
@@ -196,11 +291,11 @@ Every item below requires a physical MacBook with an external monitor and is
 **NOT YET PERFORMED — requires physical MacBook + external monitor**.
 Nothing in this section has been executed; there are no invented results.
 
-- [ ] **NOT YET PERFORMED** — Horizontal, external left: displays move, external at (0,0), built-in vertically centred (top 0, bottom He−Hm).
-- [ ] **NOT YET PERFORMED** — Horizontal, external right: built-in at (0,0), external at (Wm, (Hm−He)/2), vertically centred.
-- [ ] **NOT YET PERFORMED** — Vertical, external above: external at (0,0), built-in horizontally centred ((We−Wm)/2, He).
-- [ ] **NOT YET PERFORMED** — Vertical, external below: built-in at (0,0), external at ((Wm−We)/2, Hm), horizontally centred.
-- [ ] **NOT YET PERFORMED** — Centring tolerance: alignment within 1 pt on all four arrangements, including mismatched aspect ratios/rotated external.
+- [ ] **NOT YET PERFORMED** — Horizontal, external left: displays move, external at (0,0), built-in vertically centered (top 0, bottom He−Hm).
+- [ ] **NOT YET PERFORMED** — Horizontal, external right: built-in at (0,0), external at (Wm, (Hm−He)/2), vertically centered.
+- [ ] **NOT YET PERFORMED** — Vertical, external above: external at (0,0), built-in horizontally centered ((We−Wm)/2, He).
+- [ ] **NOT YET PERFORMED** — Vertical, external below: built-in at (0,0), external at ((Wm−We)/2, Hm), horizontally centered.
+- [ ] **NOT YET PERFORMED** — Centering tolerance: alignment within 1 pt on all four arrangements, including mismatched aspect ratios/rotated external.
 - [ ] **NOT YET PERFORMED** — Cursor movement is contiguous across the shared edge in all four arrangements (no dead bands).
 - [ ] **NOT YET PERFORMED** — Primary display designation never changes after any preset, swap or undo (menu bar stays on the built-in panel if it was primary).
 - [ ] **NOT YET PERFORMED** — Resolution, scaling (HiDPI/More Space), refresh rate and rotation unchanged after every operation.
@@ -226,13 +321,12 @@ Nothing in this section has been executed; there are no invented results.
 
 ## Known limitations
 
-- Automated coverage is limited to the pure layers (layout math, validation,
-  detection, preference policy, connection-state classification). The
-  CoreGraphics transaction, Carbon hotkeys, SMAppService login item and the
-  AppKit/SwiftUI surfaces are wired but only exercised by the manual
-  checklist above — unit-hosted tests cannot move real displays.
-- The rollback path (one attempt, no retries) is code-reviewed against the
-  spec but has not been triggered against real hardware.
+- Automated tests cover pure layers plus configuration/rollback through
+  injected effects, AppState, monitoring event delivery and bridge ABI checks.
+  Actual display mutation, real hotkey delivery, login-item behavior and
+  VoiceOver speech remain separate hardware/manual gates.
+- Rollback is exercised with injected effects, including partial rotation;
+  it has not been triggered against real hardware.
 - Launch at Login via `SMAppService.mainApp` requires the app to run from a
   stable location (e.g. /Applications); running from DerivedData works but is
   not a realistic login-item scenario.

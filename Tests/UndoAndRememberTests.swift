@@ -44,10 +44,17 @@ final class UndoAndRememberTests: XCTestCase {
     private final class FakeApplier: ArrangementApplying {
         private(set) var applied: [(preset: ArrangementPreset, alignment: AlignmentMode, permanent: Bool)] = []
         var error: Error?
+        var snapshot: DisplaySnapshot!
 
-        func apply(preset: ArrangementPreset, alignment: AlignmentMode, permanent: Bool) async throws {
+        func apply(preset: ArrangementPreset, alignment: AlignmentMode, permanent: Bool) async throws -> DisplaySnapshot {
             if let error { throw error }
             applied.append((preset, alignment, permanent))
+            return snapshot
+        }
+
+        func apply(layout: MultiDisplayLayout, permanent: Bool) async throws -> DisplaySnapshot {
+            if let error { throw error }
+            return layout.baseline
         }
     }
 
@@ -93,6 +100,7 @@ final class UndoAndRememberTests: XCTestCase {
     ) -> (state: AppState, discovery: MockDisplayProvider, applier: FakeApplier, restorer: FakeRestorer, store: InMemoryPreferencesStore) {
         let discovery = MockDisplayProvider(displays: displays)
         let applier = FakeApplier()
+        applier.snapshot = DisplaySnapshot(displays: displays, primaryID: displays.first(where: \.isPrimary)?.id ?? 0, capturedAt: Date())
         let restorer = FakeRestorer()
         let store = InMemoryPreferencesStore(preferences: prefs)
         let state = AppState(
@@ -202,6 +210,26 @@ final class UndoAndRememberTests: XCTestCase {
     }
 
     @MainActor
+    func testEditorPresetApplyKeepsRememberLastUsedBehavior() async throws {
+        let displays = try makePair(preset: .horizontalExternalLeft, primary: .builtIn)
+        for remember in [true, false] {
+            var prefs = DisplayPreferences()
+            prefs.rememberLastUsed = remember
+            let (state, _, _, _, store) = makeState(displays: displays, prefs: prefs)
+            var draft = MultiDisplayLayout(displays: displays)
+            try draft.stage(preset: .verticalExternalBelow, alignment: .center)
+
+            await state.apply(layout: draft)
+
+            XCTAssertNil(state.lastError)
+            XCTAssertNotNil(state.lastSnapshot)
+            let expected: ArrangementPreset? = remember ? .verticalExternalBelow : nil
+            XCTAssertEqual(store.preferences.lastUsedVertical, expected)
+            XCTAssertEqual(state.preferences.lastUsedVertical, expected)
+        }
+    }
+
+    @MainActor
     func testFailedApplyRecordsNothingAndPublishesNoUndoSnapshot() async throws {
         var prefs = DisplayPreferences()
         prefs.rememberLastUsed = true
@@ -219,6 +247,59 @@ final class UndoAndRememberTests: XCTestCase {
     }
 
     // MARK: - Undo stack through the real AppState (#21)
+
+    @MainActor
+    func testUndoAfterEditorRotationRestoresOriginalRotation() async throws {
+        let displays = try makePair(preset: .horizontalExternalRight, primary: .builtIn)
+        let (state, discovery, _, restorer, _) = makeState(displays: displays)
+        var layout = MultiDisplayLayout(displays: displays)
+        layout.rotate(displayID: displays[1].id)
+
+        await state.apply(layout: layout)
+        discovery.displays = layout.displays
+        await state.undoLastChange()
+
+        XCTAssertNil(state.lastError)
+        XCTAssertNil(state.lastSnapshot)
+        XCTAssertEqual(restorer.restored.first?.snapshot.displays, displays)
+    }
+
+    @MainActor
+    func testUndoUsesSnapshotCapturedInsideConfigurationTransaction() async throws {
+        let earlier = try makePair(preset: .horizontalExternalLeft, primary: .builtIn)
+        let transactionDisplays = try makePair(preset: .horizontalExternalRight, primary: .builtIn)
+        let discovery = TransactionDisplayProvider(earlier: earlier, transactionDisplays: transactionDisplays)
+        let service = DisplayConfigurationService(discovery: discovery)
+        service.beginConfig = { .success }
+        service.configureOrigin = { _, _, _, _ in .success }
+        service.completeConfig = { _, _ in .success }
+        let restorer = FakeRestorer()
+        let state = AppState(
+            discovery: discovery, applier: service, restorer: restorer,
+            prefs: InMemoryPreferencesStore(), loginItem: FakeLoginItem(), diagnostics: FakeDiagnostics())
+
+        await state.apply(preset: .horizontalExternalRight)
+
+        XCTAssertNil(state.lastError)
+        XCTAssertEqual(state.lastSnapshot?.displays, transactionDisplays,
+                       "Undo must use the service's transaction snapshot, not an earlier UI read")
+        await state.undoLastChange()
+        XCTAssertEqual(restorer.restored.first?.snapshot.displays, transactionDisplays)
+    }
+
+    private final class TransactionDisplayProvider: DisplayProviding {
+        let earlier: [DisplayInfo]
+        let transactionDisplays: [DisplayInfo]
+
+        init(earlier: [DisplayInfo], transactionDisplays: [DisplayInfo]) {
+            self.earlier = earlier
+            self.transactionDisplays = transactionDisplays
+        }
+
+        func currentDisplays() -> [DisplayInfo] {
+            Thread.isMainThread ? earlier : transactionDisplays
+        }
+    }
 
     @MainActor
     func testUndoRestoresPreChangeSnapshotExactlyOnce() async throws {

@@ -223,10 +223,10 @@ observed it.
 **Arrangements**
 
 - [ ] External left: displays side by side, external on the left, vertically
-      centred.
-- [ ] External right: side by side, external on the right, vertically centred.
-- [ ] External above: stacked, external on top, horizontally centred.
-- [ ] External below: stacked, external on the bottom, horizontally centred.
+      centered.
+- [ ] External right: side by side, external on the right, vertically centered.
+- [ ] External above: stacked, external on top, horizontally centered.
+- [ ] External below: stacked, external on the bottom, horizontally centered.
 - [ ] Top / bottom alignment for horizontal arrangements.
 - [ ] Left / right alignment for vertical arrangements.
 
@@ -249,9 +249,13 @@ observed it.
 - [ ] Disconnect and reconnect the external display: the app updates, and no
       preset is applied automatically.
 - [ ] Sleep and wake: the app updates without stale state.
-- [ ] Clamshell (lid closed): reported as unsupported, no crash.
+- [ ] Clamshell with one external: arrangement controls disabled, no crash.
+- [ ] Clamshell with two or more externals: Multiple Externals opens by default;
+      selection, dragging, rotation, placement buttons, Apply and Undo work.
 - [ ] Mirrored displays: reported as unsupported, no crash.
-- [ ] Two external displays: reported as unsupported, no crash.
+- [ ] Two external displays plus built-in: Multiple Externals opens by default;
+      all displays remain edge-connected, the primary stays fixed, and Undo
+      restores all saved positions and requested external rotations.
 - [ ] Fullscreen apps and Spaces survive the change without visual corruption.
 - [ ] Launch at login works after a logout/login.
 - [ ] Settings persist across relaunch; Restore Defaults resets them.

@@ -26,10 +26,13 @@ protocol DisplayProviding: AnyObject {
 /// Applies an arrangement to the live display configuration.
 ///
 /// Implementations perform the whole change inside a single CoreGraphics
-/// transaction, verify the result, and report success or a
-/// `DisplayConfigurationError`.
+/// transaction, verify the result, and return the layout captured inside that
+/// transaction for Undo. Failures throw `DisplayConfigurationError`.
 protocol ArrangementApplying: AnyObject {
-    func apply(preset: ArrangementPreset, alignment: AlignmentMode, permanent: Bool) async throws
+    @discardableResult
+    func apply(preset: ArrangementPreset, alignment: AlignmentMode, permanent: Bool) async throws -> DisplaySnapshot
+    @discardableResult
+    func apply(layout: MultiDisplayLayout, permanent: Bool) async throws -> DisplaySnapshot
 }
 
 /// Persistent preference storage. Implementations write to `UserDefaults` as

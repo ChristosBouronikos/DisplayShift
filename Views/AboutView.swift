@@ -19,47 +19,56 @@ import AppKit
 
 struct AboutView: View {
     var body: some View {
-        VStack(spacing: 10) {
-            AppIconView(size: 64)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(spacing: 14) {
+                    AppIconView(size: 56)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("DisplayShift")
+                            .font(.title2)
+                            .fontWeight(.semibold)
+                        Text("by Bouronikos Christos")
+                            .font(.headline)
+                        Text(versionText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
 
-            Text("DisplayShift")
-                .font(.title2)
-                .fontWeight(.semibold)
+                Text("Move and rotate your external displays in the preview, then apply when the layout looks right. Undo restores the previous positions and rotations.")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
 
-            Text(versionText)
+                Divider()
+
+                VStack(alignment: .leading, spacing: 12) {
+                    Link(destination: URL(string: "https://cbouronikos.com")!) {
+                        Label("cbouronikos.com", systemImage: "globe")
+                    }
+                    Link(destination: URL(string: "mailto:chrisbouronikos@gmail.com")!) {
+                        Label("chrisbouronikos@gmail.com", systemImage: "envelope")
+                    }
+                }
+                .font(.callout)
+
+                Link(destination: URL(string: "https://paypal.me/christosbouronikos")!) {
+                    Label("Donate with PayPal", systemImage: "heart")
+                }
+                .buttonStyle(.borderedProminent)
+
+                Divider()
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("No analytics or telemetry. Your display settings stay on your Mac.")
+                    Text("Licensed under the GNU General Public License v3.0 (GPL-3.0). Copyright (C) 2026 Christos Bouronikos.")
+                }
                 .font(.caption)
                 .foregroundStyle(.secondary)
-
-            Text("DisplayShift rearranges your MacBook display and one external monitor into four presets — instantly, from the menu bar or a global keyboard shortcut. Undo restores the previous layout.")
-                .font(.callout)
-                .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 4)
-
-            Divider()
-                .padding(.vertical, 2)
-
-            VStack(alignment: .leading, spacing: 8) {
-                Label {
-                    Text("Works entirely offline. No analytics, no telemetry, no network access.")
-                } icon: {
-                    Image(systemName: "lock.shield")
-                }
-
-                Label {
-                    Text("Licensed under the GNU General Public License v3.0 (GPL-3.0). Copyright (C) 2026 Christos Bouronikos.")
-                } icon: {
-                    Image(systemName: "doc.text")
-                }
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
-
-            Spacer(minLength: 0)
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     private var versionText: String {
