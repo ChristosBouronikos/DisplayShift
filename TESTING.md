@@ -46,6 +46,17 @@ All three commands were run against `DisplayShift.xcodeproj` (re-generated with
 No signing overrides were needed on the command line; the ad-hoc identity from
 `project.yml` was sufficient.
 
+## Visible unsupported-state window (verified on screen)
+
+Launching the Release build with only the built-in display connected (external
+unplugged) and a fullscreen app active: a native window appears over the
+fullscreen content titled "No external display connected", explaining that only
+the built-in display is active and that arrangements are disabled until the
+external monitor is connected, with "Check Again" and "Quit DisplayShift"
+buttons and a hint about the menu-bar icon. Verified by capturing the actual
+screen after launch (screenshot: `Docs/reviews/status-window-visual-check.png`
+in the working session). All 148 tests still pass after this change.
+
 ## Adversarial bug hunts and fixes (final pass)
 
 Five independent read-only reviewers (free OpenCode Go models) traced the

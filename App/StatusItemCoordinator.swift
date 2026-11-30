@@ -16,6 +16,7 @@
 
 import AppKit
 import SwiftUI
+import os
 
 /// Owns the menu bar status item and its popover.
 ///
@@ -30,6 +31,7 @@ final class StatusItemCoordinator: NSObject {
     private let appState: AppState
     private let openSettings: () -> Void
     private let quit: () -> Void
+    private let log = Logger(subsystem: "app.displayshift", category: "menubar")
 
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
@@ -66,7 +68,10 @@ final class StatusItemCoordinator: NSObject {
         guard statusItem == nil else { return }
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.autosaveName = "DisplayShiftMenuBar"
+        // No autosaveName: on recent macOS versions an autosaved item becomes
+        // a customizable "Menu Bar Agent" and can default to hidden in
+        // Control Center. Without one, the icon is always in the menu bar.
+        // (The user can still hide it with Command-drag if they want.)
 
         guard let button = item.button else {
             NSStatusBar.system.removeStatusItem(item)
@@ -89,6 +94,9 @@ final class StatusItemCoordinator: NSObject {
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
 
         statusItem = item
+        log.notice(
+            "Status item installed: length=\(item.length, privacy: .public) image=\(button.image != nil ? "yes" : "no", privacy: .public) title=\(button.title, privacy: .public)"
+        )
     }
 
     func remove() {

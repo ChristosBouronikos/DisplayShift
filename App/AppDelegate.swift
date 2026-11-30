@@ -29,6 +29,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// opens the SwiftUI `Settings` scene through AppKit.
     let coordinator = AppCoordinator()
 
+    /// Owns the visible status window for unsupported display states.
+    private var statusWindowCoordinator: StatusWindowCoordinator?
+
     // MARK: - NSApplicationDelegate
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -40,9 +43,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.openSettings()
         }
         coordinator.start()
+
+        let statusWindowCoordinator = StatusWindowCoordinator(appState: coordinator.appState)
+        statusWindowCoordinator.observe()
+        self.statusWindowCoordinator = statusWindowCoordinator
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        statusWindowCoordinator?.teardown()
+        statusWindowCoordinator = nil
         coordinator.stop()
     }
 
