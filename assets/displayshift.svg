@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="510" viewBox="0 0 1440 510">
+ <title>DisplayShift · Swap sides with Control–Option–S</title>
+ <desc>The MacBook moves from the left of the external display to the right while the displays stay side by side.</desc>
+ <defs>
+  <clipPath id="frame"><rect width="1440" height="510" rx="40"/></clipPath>
+  <linearGradient id="back" x2="0" y2="1"><stop stop-color="#0b1831"/><stop offset="1" stop-color="#142d50"/></linearGradient>
+  <radialGradient id="aura"><stop stop-color="#287bdd" stop-opacity=".42"/><stop offset="1" stop-color="#287bdd" stop-opacity="0"/></radialGradient>
+  <linearGradient id="metal" x2="1" y2=".1"><stop stop-color="#778295"/><stop offset=".15" stop-color="#d9e3f2"/><stop offset=".5" stop-color="#f8fbff"/><stop offset=".84" stop-color="#c1ccdc"/><stop offset="1" stop-color="#8e99a7"/></linearGradient>
+  <linearGradient id="stand" x2="0" y2="1"><stop stop-color="#616b80"/><stop offset="1" stop-color="#dce8f9"/></linearGradient>
+  <linearGradient id="blue" x2=".72" y2="1"><stop stop-color="#173da6"/><stop offset=".56" stop-color="#158ef4"/><stop offset="1" stop-color="#6ce2fd"/></linearGradient>
+  <linearGradient id="wave" x2="1" y2=".65"><stop stop-color="#68f1ef"/><stop offset=".55" stop-color="#199bff"/><stop offset="1" stop-color="#1944c9"/></linearGradient>
+  <linearGradient id="peach" x2=".82" y2="1"><stop stop-color="#ffb663"/><stop offset=".5" stop-color="#ff7174"/><stop offset="1" stop-color="#bd367b"/></linearGradient>
+  <linearGradient id="pink" x2="1" y2="1"><stop stop-color="#ffe89a"/><stop offset=".54" stop-color="#ff8d71"/><stop offset="1" stop-color="#e7498c"/></linearGradient>
+  <clipPath id="desktop"><rect x="10" y="10" width="304" height="171" rx="7"/></clipPath>
+  <clipPath id="built"><rect x="22" y="7" width="182" height="117" rx="6"/></clipPath>
+  <g id="monitor">
+   <path d="M136 177h52l6 49h32v6H98v-6h32z" fill="url(#stand)"/>
+   <rect x="98" y="227" width="128" height="6" rx="3" fill="url(#metal)"/>
+   <rect width="324" height="192" rx="16" stroke="#90a5bc" stroke-width="2.5" fill="#060d1d"/>
+   <g clip-path="url(#desktop)">
+    <rect width="324" height="192" fill="url(#blue)"/>
+    <path d="M-19 159Q38-5 138 56T344 4V205H-8Z" fill="#1444bd"/>
+    <path d="M-12 117Q59 14 178 82T339 47V211H-12Z" fill="url(#wave)"/>
+    <path d="M-9 174Q58 60 163 124T349 75V204H-9Z" fill="#0043bf"/>
+    <path d="M-12 186Q82 87 173 156T338 103V203H-12Z" fill="url(#blue)"/>
+   </g>
+  </g>
+  <g id="laptop">
+   <rect x="15" width="196" height="130" rx="11" fill="#080d18" stroke="#cdd8e8" stroke-width="2"/>
+   <g clip-path="url(#built)">
+    <rect width="226" height="129" fill="url(#peach)"/>
+    <path d="M1 69Q52 146 117 62T224 57V139H0Z" fill="#bf3667"/>
+    <path d="M0 26Q55 164 134 72T224 75V132H0Z" fill="url(#pink)"/>
+    <path d="M-2 64Q74 165 147 91T221 85V134H0Z" fill="#dc4073"/>
+    <path d="M65 136Q113 142 154 104T233 95V154H65Z" fill="url(#peach)"/>
+   </g>
+   <path d="M99 6h28v5q0 4-5 4h-18q-5 0-5-4z" fill="#080d18"/>
+   <path d="M0 128H226Q225 140 207 140H19Q1 140 0 128Z" fill="url(#metal)"/>
+   <path d="M91 128h44q-1 5-7 5H98q-6 0-7-5" fill="#929fb3"/>
+  </g>
+ </defs>
+ <g clip-path="url(#frame)" font-family="Helvetica,Arial,sans-serif">
+  <rect width="1440" height="510" fill="url(#back)"/>
+  <ellipse cx="339" cy="301" rx="441" ry="300" fill="url(#aura)"/>
+  <ellipse cx="1101" cy="301" rx="441" ry="300" fill="url(#aura)"/>
+  <text x="720" y="112" text-anchor="middle" fill="#fbfcff" font-weight="bold" font-size="98" letter-spacing="-4">Display<tspan fill="#79caff">Shift</tspan></text>
+  <g fill="#071125" opacity=".48">
+   <ellipse cx="322" cy="410" rx="281" ry="7"/><ellipse cx="1118" cy="410" rx="281" ry="7"/>
+  </g>
+  <use xlink:href="#laptop" x="48" y="267"/><use xlink:href="#monitor" x="276" y="174"/>
+  <use xlink:href="#monitor" x="840" y="174"/><use xlink:href="#laptop" x="1166" y="267"/>
+  <path d="M667 258H773l-23-23m23 72H667l23 23" fill="none" stroke="#8bd4ff" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-size="30" text-anchor="middle" font-weight="bold">
+   <text x="322" y="465" fill="#e1edff">MacBook on the left</text>
+   <text x="1118" y="465" fill="#e1edff">MacBook on the right</text>
+   <rect x="649" y="360" width="142" height="56" rx="16" fill="#e5f4ff"/>
+   <text x="720" y="399" fill="#102c4c" font-size="33" letter-spacing="3">⌃⌥S</text>
+  </g>
+ </g>
+</svg>
